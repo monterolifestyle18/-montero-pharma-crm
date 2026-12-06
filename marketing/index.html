@@ -55,8 +55,12 @@ db.visits.push(rec);
 const q={id:Date.now()+1,number:'MON/'+new Date().getFullYear()+'/'+String(db.quotes.length+1).padStart(3,'0'),visitId:rec.id,company:rec.company,pmt:rec.pmt,items:lines.map(x=>({...x,approvedRate:x.rate,approvedPacking:x.packing})),status:'Pending approval',created:rec.created,staff:role,budget:rec.budget,remarks:rec.remarks};
 db.quotes.push(q);
 try{save();}catch(storageError){db.visits.pop();db.quotes.pop();throw new Error('Browser storage is full. Please remove the photo or choose a smaller image, then save again.');}
-msg.textContent='Visit saved successfully. Quotation created and submitted for Admin approval.';
-go('Quotations');
+msg.textContent='✓ Visit saved successfully. A quotation draft has been created for Admin approval. You can enter the next visit now.';
+form.reset();
+$('items').innerHTML='';
+addLine();
+$('visitTime').value=new Date().toLocaleString();
+window.scrollTo({top:0,behavior:'smooth'});
 }catch(err){console.error(err);msg.textContent='Save failed: '+(err.message||'Please check required fields and try again.');}
 finally{if(saveBtn){saveBtn.disabled=false;saveBtn.textContent='Save visit';}}
 });
