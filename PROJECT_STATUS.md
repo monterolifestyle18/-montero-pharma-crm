@@ -93,3 +93,11 @@ Last updated: 2026-12-06
 - Important: Cloudflare's actual deployment detail/status (Success/Failed) was **not yet opened or confirmed**. Do not claim deployment succeeded based only on GitHub checks or the Production list.
 - Next session starts here: open Cloudflare → Workers & Pages → `montero-pharma-crm` → Deployments; open the latest `f425fcf` Production deployment and verify its status. Then test marketing login opens Daily Visits first (Admin should open Dashboard).
 - User asked to save progress through today and continue tomorrow; no additional SQL or settings changes were made during the final navigation session.
+
+## Company-wise PMT filtering update (2026-12-06)
+- Commit `65872b5057de5c09bb02278a37ebfbf132f085e8` updates the root CRM `index.html`.
+- In the Daily Visits / New Visit form, the PMT/Contact dropdown now waits for a Company selection and queries `contacts` filtered by the selected `company_id`.
+- Changing the Company clears the previous PMT selection and reloads contacts for the newly selected company. Empty result and query-error states are shown.
+- Existing Company and Contact records are not modified; this is a frontend-only change.
+- Status: committed to GitHub main; Cloudflare deployment and live browser verification are NOT yet confirmed. Next: verify the new commit is deployed, then test at least two companies and confirm each shows only its own PMTs.
+- Division migration remains a separate pending item; do not assume it has been applied to Supabase.
