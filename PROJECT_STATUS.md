@@ -64,3 +64,10 @@ Last updated: 2026-12-06
 
 ## Edit actions across CRM lists (2026-12-06)
 - User requested Edit on all modules to correct spelling/data-entry mistakes. Commit `f21c3a9dd1c8d59ad984055b6397c04558306161` adds row-level Edit actions and field editing for companies, contacts, products, visits and quotations. Supabase RLS remains the enforcement boundary; marketing users can only update records permitted by existing policies (e.g. own visits/own draft quotations; companies/contacts where owner/admin policy allows). Admin can edit all configured fields. Live deployment and per-role tests still required. Approval workflow and quotation send controls remain incomplete.
+
+
+## Division master for PMTs (2026-12-06)
+- Added additive SQL migration `supabase/migrations/202612060001_division_master.sql` to create a secured Division Master and nullable `contacts.division_id` foreign key; existing contacts are preserved.
+- Added Admin-only Divisions module, Division dropdown on Doctors / Contacts, and PMT selector labels showing contact name, designation and division.
+- Commits: migration `55d3c26da3c7f8917a0de5afde60ebac56e9d465`; UI `0dcf38db09182d9ad2172f14f30c18ec24455d33`; PMT selector display `98e7cb7d250ee8fd428154138285e155f42ff62d`.
+- Required before UI works: Admin must run the additive migration once in Supabase SQL Editor; then Cloudflare Pages auto-deploys from main. This has not yet been run or live-verified.
