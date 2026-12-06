@@ -60,3 +60,7 @@ Last updated: 2026-12-06
 
 ## Company and PMT master workflow (2026-12-06)
 - Commit `dc6ad367dcf867a76c03ec2640f84f5cffdc836d`: Company form expanded with type, address, pincode, phone, email and website. Contacts now select a company from the shared companies table instead of manually entering UUID. Visit form now selects company and contact from existing masters. Needs live Cloudflare deployment and test with a test company/contact.
+
+
+## Edit actions across CRM lists (2026-12-06)
+- User requested Edit on all modules to correct spelling/data-entry mistakes. Commit `f21c3a9dd1c8d59ad984055b6397c04558306161` adds row-level Edit actions and field editing for companies, contacts, products, visits and quotations. Supabase RLS remains the enforcement boundary; marketing users can only update records permitted by existing policies (e.g. own visits/own draft quotations; companies/contacts where owner/admin policy allows). Admin can edit all configured fields. Live deployment and per-role tests still required. Approval workflow and quotation send controls remain incomplete.
