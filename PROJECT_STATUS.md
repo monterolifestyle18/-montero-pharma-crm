@@ -101,3 +101,12 @@ Last updated: 2026-12-06
 - Existing Company and Contact records are not modified; this is a frontend-only change.
 - Status: committed to GitHub main; Cloudflare deployment and live browser verification are NOT yet confirmed. Next: verify the new commit is deployed, then test at least two companies and confirm each shows only its own PMTs.
 - Division migration remains a separate pending item; do not assume it has been applied to Supabase.
+
+
+## Admin Employee Management — initial implementation (2026-12-06)
+- Commit `c1c21bcf141b0b6030a5fc98ffe4b45c42a10c68`: added Supabase Edge Function source at `supabase/functions/employee-management/index.ts`. It verifies the caller's active Admin profile server-side, supports listing Auth users joined to profiles, invitation-based Marketing user creation with matching profile upsert, and activate/deactivate. Service-role key is read only from Edge Function secrets; it is not included in frontend code.
+- Commit `218b5955301408df80ce84318e34e56ac0b59a53`: added Admin-only Employee Management navigation/page to `index.html`, with invitation form, employee list, and activation controls.
+- This is source-code implementation only. Cloudflare deployment and live browser test are not yet confirmed. The Supabase Edge Function is NOT deployed yet.
+- Required Supabase setup before use: deploy function `employee-management`; configure Edge Function secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SITE_URL=https://montero-pharma-crm.pages.dev`. Never expose service-role key in browser/GitHub.
+- After deployment, test with Admin: list existing users, invite one test Marketing email, verify matching `profiles` row (`role=marketing`, `is_active=true`), accept invitation/set password, and confirm login opens Daily Visits. Test deactivate/reactivate. Do not use real employee accounts until these checks pass.
+- Known scope: password reset UI and employee visit-count reporting are not included in this initial implementation; add after core invite/login path is verified.
