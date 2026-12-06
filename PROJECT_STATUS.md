@@ -30,8 +30,9 @@ Last updated: 2026-12-06
 |---|---|---|
 | GitHub + Cloudflare Pages | Existing | Confirm a fresh deployment after code changes |
 | Existing frontend review | Done (initial review) | Root app and marketing trial inspected |
-| Supabase live schema audit | Blocked on owner screenshot | Owner to open Supabase Table Editor and share table list |
-| RLS / role isolation audit | Not verified | Inspect policies before staff data entry |
+| Root form/schema field alignment | First correction committed | Contacts, Products, Visits fields and creator/staff IDs aligned to audited schema; needs live smoke test |
+| Supabase live schema audit | Done (read-only schema, RLS, functions, triggers, constraints) | Owner supplied SQL audit outputs on 2026-12-06 |
+| RLS / role isolation audit | Partial | Policies reviewed; quotation approval field tampering and helper-function execution privileges still need targeted verification |
 | Admin + 2 employee accounts | Not verified | Confirm profiles and auth users after schema audit |
 | Cloud-backed New Visit | Not implemented | Replace localStorage trial flow with Supabase writes |
 | Company / PMT / Product / Packing masters | Partial demo only | Connect to verified schema |
@@ -40,7 +41,7 @@ Last updated: 2026-12-06
 | Reports / exports / follow-ups | Demo only | Connect to shared database |
 | Mobile / PWA end-to-end test | Not complete | Test on owner's Android and staff devices |
 
-## Safety / rollout rules
+## Latest code work (2026-12-06)\n- Commit `1fb1788a2d417a51517ff625aeb022d5c8350b48`: aligned root CRM contact/product/visit form field names with live schema; fixed creator/staff ownership fields and empty optional values.\n- This is a first schema-alignment patch, not full CRM completion. It requires Cloudflare deployment and authenticated live testing.\n\n## Safety / rollout rules
 - Do not enter real customer data or issue quotations until database schema, Row Level Security, and role permissions have been verified.
 - Never commit Supabase service-role keys, passwords, or OTPs. The browser publishable key is safe only with correct RLS.
 - Do not treat the localStorage marketing trial as a shared multi-user CRM.
