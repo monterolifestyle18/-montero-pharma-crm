@@ -51,3 +51,8 @@ Last updated: 2026-12-06
 1. Owner opens Supabase project `nmgtndssfopzekgthslm`.
 2. Open **Table Editor** and share a screenshot showing the existing table names (no secrets).
 3. Inspect relevant tables and RLS policies before making database changes.
+
+
+## Product master correction support (2026-12-06)
+- Live screenshot confirmed first product insert succeeded, but values saved differed from intended test values: SKU 9010 (expected 9045), unit 20 (expected Piece), product name `Maxx BallPen -Red` (expected `Maxx Ballpen Red`); price ₹25 and GST 18% matched.
+- Commit `c5906fc3d5f01f6859ff812322e109e7c1788852`: added Admin-only Edit action to product list so the saved row can be corrected in-app; prompts validate name, SKU, unit, base price and GST. Await Cloudflare deployment and live correction test.
