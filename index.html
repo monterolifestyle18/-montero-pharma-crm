@@ -40,7 +40,28 @@ return '<div class="field">'+label+control+'</div>';
 }).join("");
 $("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
 fields.filter(f=>f.select==="companies").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("companies").select("id,name").order("name");if(error){el.innerHTML='<option value="">Unable to load companies</option>';return}el.innerHTML='<option value="">Select company</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.name).replaceAll("<","&lt;")+'</option>').join("");});fields.filter(f=>f.select==="divisions").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){el.innerHTML='<option value="">Division master not ready</option>';return}el.innerHTML='<option value="">Select division</option>'+(data||[]).map(d=>'<option value="'+d.id+'">'+String(d.name).replaceAll("<","&lt;")+'</option>').join("");});
-fields.filter(f=>f.select==="contacts").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("contacts").select("id,full_name,designation,divisions(name)").order("full_name");if(error){el.innerHTML='<option value="">Unable to load contacts</option>';return}el.innerHTML='<option value="">Select contact (optional)</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.full_name).replaceAll("<","&lt;")+(c.designation?' — '+c.designation:'')+(c.divisions?.name?' — '+c.divisions.name:'')+'</option>').join("");});
+fields.filter(f=>f.select==="contacts").forEach(f=>{
+const el=$("f").querySelector('[name="'+f.name+'"]');
+const companyEl=$("f").querySelector('[name="company_id"]');
+if(!el)return;
+let requestId=0;
+el.disabled=true;
+el.innerHTML='<option value="">Select a company first</option>';
+const loadCompanyContacts=async companyId=>{
+const currentRequest=++requestId;
+el.value="";
+if(!companyId){el.disabled=true;el.innerHTML='<option value="">Select a company first</option>';return}
+el.disabled=true;
+el.innerHTML='<option value="">Loading PMTs…</option>';
+const {data,error}=await db.from("contacts").select("id,full_name,designation,divisions(name)").eq("company_id",companyId).order("full_name");
+if(currentRequest!==requestId)return;
+if(error){el.innerHTML='<option value="">Unable to load PMTs: '+String(error.message).replaceAll("<","&lt;")+'</option>';return}
+if(!data||!data.length){el.innerHTML='<option value="">No PMTs found for this company</option>';return}
+el.innerHTML='<option value="">Select PMT / Contact (optional)</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.full_name).replaceAll("<","&lt;")+(c.designation?' — '+c.designation:'')+(c.divisions?.name?' — '+c.divisions.name:'')+'</option>').join("");
+el.disabled=false;
+};
+if(companyEl){companyEl.addEventListener("change",()=>loadCompanyContacts(companyEl.value));if(companyEl.value)loadCompanyContacts(companyEl.value)}
+});
 $("f").onsubmit=async e=>{e.preventDefault();const row=Object.fromEntries(new FormData(e.target).entries());if(table==="_divisions"){const {error}=await db.from("divisions").insert({name:row.name.trim(),created_by:(await db.auth.getUser()).data.user.id});setmsg($("saveMsg"),error?error.message:"Division saved successfully",error?"error":"ok");if(!error){e.target.reset();load("divisions")}return}const user=(await db.auth.getUser()).data.user;if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;if(table==="visits")row.staff_id=user.id;for(const k of Object.keys(row))if(row[k]==="")row[k]=null;const {error}=await db.from(table).insert(row);setmsg($("saveMsg"),error?error.message:"Saved successfully",error?"error":"ok");if(!error){e.target.reset();load(table)}};
 load(table)
 }
