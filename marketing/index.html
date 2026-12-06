@@ -33,7 +33,40 @@ function approve(id){let q=db.quotes.find(x=>x.id===id);q.items.forEach((x,i)=>{
 
 function sendQuote(id){let q=db.quotes.find(x=>x.id===id);if(!q||q.status!=='Approved')return alert('Admin approval is required before sending.');alert('Approved quotation '+q.number+' is ready to print / save as PDF. Connect email or WhatsApp sending in the cloud version.');preview(id)}
 function preview(id){let q=db.quotes.find(x=>x.id===id);$('view').innerHTML=head('Quotation Preview','Letterhead-style trial preview','<button class="btn" onclick="window.print()">Print / Save PDF</button>')+quoteHtml(q)}
-function reportsPage(){$('view').innerHTML=head('Reports','Filter and review trial activity')+'<div class="stats grid">'+[['Visits',db.visits.length],['Quotations',db.quotes.length],['Approved',db.quotes.filter(q=>q.status==='Approved').length],['Staff',db.staff.length]].map(x=>'<div class="card stat">'+x[0]+'<strong>'+x[1]+'</strong></div>').join('')+'</div><div class="card" style="margin-top:14px"><label>View as</label><select id="switchRole" onchange="role=this.value;render()"><option>Admin Preview</option><option>Marketing Demo</option></select><p class="muted">Role switch is for demonstration only; it is not a secure employee login.</p></div>'}
+function reportsPage(){
+const rows=db.visits.slice().reverse();
+const companies=[...new Set(rows.map(v=>v.company))];
+const types=[...new Set(rows.map(v=>v.visitType||'Unclassified'))];
+const staff=[...new Set(rows.map(v=>v.staff))];
+$('view').innerHTML=head('CRM Reports & Analytics','Filter field activity, visit types, outcomes and product demand')+
+'<section class="card"><div class="form">'+
+'<div class="field"><label>From date</label><input id="rFrom" type="date"></div>'+
+'<div class="field"><label>To date</label><input id="rTo" type="date"></div>'+
+'<div class="field"><label>Company</label><select id="rCompany"><option value="">All companies</option>'+companies.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div>'+
+'<div class="field"><label>Visit type</label><select id="rType"><option value="">All types</option>'+types.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div>'+
+'<div class="field"><label>Employee</label><select id="rStaff"><option value="">All employees</option>'+staff.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div>'+
+'<div class="field"><label>Outcome</label><select id="rOutcome"><option value="">All outcomes</option>'+[...new Set(rows.map(v=>v.outcome).filter(Boolean))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div></div>'+
+'<button class="btn" style="margin-top:12px" onclick="applyReports()">Apply filters</button> <button class="btn alt" onclick="resetReports()">Reset</button> <button class="btn alt" onclick="exportReports()">Export CSV</button></section><div id="reportResults"></div>';
+applyReports();
+}
+function filteredVisits(){
+const from=$('rFrom')?.value||'',to=$('rTo')?.value||'',company=$('rCompany')?.value||'',type=$('rType')?.value||'',staff=$('rStaff')?.value||'',outcome=$('rOutcome')?.value||'';
+return db.visits.filter(v=>(!from||v.created.slice(0,10)>=from)&&(!to||v.created.slice(0,10)<=to)&&(!company||v.company===company)&&(!type||(v.visitType||'Unclassified')===type)&&(!staff||v.staff===staff)&&(!outcome||v.outcome===outcome));
+}
+function applyReports(){
+const a=filteredVisits(),quotes=a.map(v=>db.quotes.find(q=>q.visitId===v.id)).filter(Boolean),types={};
+a.forEach(v=>types[v.visitType||'Unclassified']=(types[v.visitType||'Unclassified']||0)+1);
+const products={};a.forEach(v=>v.items.forEach(x=>products[x.product]=(products[x.product]||0)+Number(x.qty||0)));
+$('reportResults').innerHTML='<div class="grid stats" style="margin-top:14px">'+[['Visits',a.length],['Product lines',a.reduce((n,v)=>n+v.items.length,0)],['Quotation value',money(quotes.reduce((n,q)=>n+q.items.reduce((z,x)=>z+Number(x.rate||0)*Number(x.qty||0),0),0))],['Pending approvals',quotes.filter(q=>q.status==='Pending approval').length]].map(x=>'<div class="card stat"><span class="muted">'+x[0]+'</span><strong>'+x[1]+'</strong></div>').join('')+'</div>'+
+'<div class="row"><section class="card"><h3>Visits by type</h3>'+(Object.entries(types).map(([k,v])=>'<p>'+esc(k)+' <b style="float:right">'+v+'</b><div style="height:8px;background:#e9edf2;border-radius:8px"><div style="height:8px;width:'+Math.round(v/Math.max(a.length,1)*100)+'%;background:#14365f;border-radius:8px"></div></div></p>').join('')||'<p class="muted">No visit data.</p>')+'</section><section class="card"><h3>Product demand</h3>'+(Object.entries(products).sort((x,y)=>y[1]-x[1]).map(([k,v])=>'<p>'+esc(k)+' <b style="float:right">'+v+'</b></p>').join('')||'<p class="muted">No product data.</p>')+'</section></div>'+
+'<section class="card tablewrap" style="margin-top:14px"><h3>Filtered visit register</h3><table><thead><tr><th>Date</th><th>Company / PMT</th><th>Type</th><th>Outcome</th><th>Employee</th><th>Next follow-up</th><th>Details</th></tr></thead><tbody>'+(a.map(v=>'<tr><td>'+new Date(v.created).toLocaleDateString('en-IN')+'</td><td>'+esc(v.company)+'<br>'+esc(v.pmt)+'</td><td>'+esc(v.visitType||'—')+'</td><td>'+esc(v.outcome||'—')+'</td><td>'+esc(v.staff)+'</td><td>'+esc(v.nextFollowup||'—')+'</td><td><button class="btn alt" onclick="visitDetail('+v.id+')">View</button></td></tr>').join('')||'<tr><td colspan="7">No visits match filters.</td></tr>')+'</tbody></table></section>';
+}
+function resetReports(){['rFrom','rTo','rCompany','rType','rStaff','rOutcome'].forEach(id=>$(id).value='');applyReports();}
+function exportReports(){
+const rows=[['Date','Company','PMT','Visit Type','Outcome','Employee','Next Follow-up','Next Action','Products','Remarks'],...filteredVisits().map(v=>[new Date(v.created).toISOString(),v.company,v.pmt,v.visitType||'',v.outcome||'',v.staff,v.nextFollowup||'',v.nextAction||'',v.items.map(x=>x.product+' x '+x.qty).join('; '),v.remarks||''])];
+const csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),link=document.createElement('a');link.href=url;link.download='montero-visit-report.csv';link.click();URL.revokeObjectURL(url);
+}
 function followupsPage(){$('view').innerHTML=head('My Follow-ups','Follow-up notes linked to your customer visits')+'<section class="card"><div class="muted">In this trial, review your saved visit notes here. Scheduled reminders will be connected in the full version.</div>'+db.visits.slice().reverse().map(v=>'<p><b>'+esc(v.company)+' · '+esc(v.pmt)+'</b><br><span class="muted">'+new Date(v.created).toLocaleString()+' · '+esc(v.remarks||'No follow-up note')+'</span></p>').join('')+'</section>'}
 function marketingDashboard(){$('view').innerHTML=head('My Dashboard','Your personal activity summary','<button class="btn" onclick="go(\'New Visit\')">＋ New Visit</button>')+'<div class="grid stats">'+[['My Visits',db.visits.filter(v=>v.staff===role).length],['Companies',new Set(db.visits.filter(v=>v.staff===role).map(v=>v.company)).size],['Products Requested',db.visits.filter(v=>v.staff===role).reduce((n,v)=>n+v.items.length,0)],['My Quotations',db.quotes.filter(q=>q.staff===role).length]].map(x=>'<div class="card stat"><span class="muted">'+x[0]+'</span><strong>'+x[1]+'</strong></div>').join('')+'</div><div class="notice">Marketing trial preview only. New Visit opens first. This is not yet a secure employee account or shared cloud workspace.</div>'}
 nav();visitPage();
