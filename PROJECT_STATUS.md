@@ -84,3 +84,12 @@ Last updated: 2026-12-06
 2. Sign in with a marketing account and confirm it opens Daily Visits directly; Admin should still open Dashboard.
 3. Continue replacing the browser-only marketing preview with Supabase-backed production modules. Do not represent the preview as production data.
 4. Implement and test visit line items (multiple products, quantity, proposed rate, packing, item-wise GST and sample images), then admin quotation approval and printable quotation.
+
+
+## Session checkpoint — 2026-12-06 (work paused for tomorrow)
+- Owner navigated Cloudflare Workers & Pages to the project's **Deployments** tab.
+- Cloudflare screenshot showed the Production deployment list with latest commit `f425fcf` at the top, description beginning “Record latest login routing ch…”, and older Production deployment `b4fcaf7` (“Open New Visit first for marke…”) below it.
+- A separate GitHub commit page for `f425fcf` showed **4/4 checks passed** and parent commit `b4fcaf7`.
+- Important: Cloudflare's actual deployment detail/status (Success/Failed) was **not yet opened or confirmed**. Do not claim deployment succeeded based only on GitHub checks or the Production list.
+- Next session starts here: open Cloudflare → Workers & Pages → `montero-pharma-crm` → Deployments; open the latest `f425fcf` Production deployment and verify its status. Then test marketing login opens Daily Visits first (Admin should open Dashboard).
+- User asked to save progress through today and continue tomorrow; no additional SQL or settings changes were made during the final navigation session.
