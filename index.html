@@ -75,7 +75,8 @@ if(["base_price","gst_rate","proposed_rate","approved_rate","quantity"].includes
 else patch[key]=value.trim()===""?null:value.trim();
 }
 if(t==="products"){if(!patch.name||patch.base_price<0||patch.gst_rate<0||patch.gst_rate>100){alert("Product name, price and GST must be valid.");return}}
-if(t==="divisions"&&!patch.name){alert("Division name is required.");return}\nif(t==="contacts"&&!patch.full_name){alert("Contact name is required.");return}
+if(t==="divisions"&&!patch.name){alert("Division name is required.");return}
+if(t==="contacts"&&!patch.full_name){alert("Contact name is required.");return}
 if(t==="companies"&&!patch.name){alert("Company name is required.");return}
 if(t==="visits"&&patch.quantity!==undefined&&patch.quantity!==null&&patch.quantity<=0){alert("Quantity must be greater than zero.");return}
 const {error:updateError}=await db.from(sourceTable).update(patch).eq("id",row.id);
