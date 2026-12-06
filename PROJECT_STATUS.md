@@ -71,3 +71,16 @@ Last updated: 2026-12-06
 - Added Admin-only Divisions module, Division dropdown on Doctors / Contacts, and PMT selector labels showing contact name, designation and division.
 - Commits: migration `55d3c26da3c7f8917a0de5afde60ebac56e9d465`; UI `0dcf38db09182d9ad2172f14f30c18ec24455d33`; PMT selector display `98e7cb7d250ee8fd428154138285e155f42ff62d`.
 - Required before UI works: Admin must run the additive migration once in Supabase SQL Editor; then Cloudflare Pages auto-deploys from main. This has not yet been run or live-verified.
+
+
+## Login landing-page correction (2026-12-06, latest)
+- Commit `b4fcaf79b64cbc3706f825443c2c9818d083ecad` updates root `index.html`.
+- After successful Supabase profile lookup, users with role `marketing` are routed directly to the existing Daily Visits form; users with role `admin` are routed to Dashboard.
+- This corrects the previous behavior where every role was sent to Dashboard.
+- Cloudflare Pages deployment and live test are still pending confirmation. This change does not yet add the richer multi-product visit-entry workflow.
+
+## Next session checklist
+1. Confirm Cloudflare Pages has deployed commit `b4fcaf7`.
+2. Sign in with a marketing account and confirm it opens Daily Visits directly; Admin should still open Dashboard.
+3. Continue replacing the browser-only marketing preview with Supabase-backed production modules. Do not represent the preview as production data.
+4. Implement and test visit line items (multiple products, quantity, proposed rate, packing, item-wise GST and sample images), then admin quotation approval and printable quotation.
