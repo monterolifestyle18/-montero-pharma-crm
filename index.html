@@ -43,7 +43,44 @@ fields.filter(f=>f.select==="companies").forEach(async f=>{const el=$("f").query
 $("f").onsubmit=async e=>{e.preventDefault();const row=Object.fromEntries(new FormData(e.target).entries());const user=(await db.auth.getUser()).data.user;if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;if(table==="visits")row.staff_id=user.id;for(const k of Object.keys(row))if(row[k]==="")row[k]=null;const {error}=await db.from(table).insert(row);setmsg($("saveMsg"),error?error.message:"Saved successfully",error?"error":"ok");if(!error){e.target.reset();load(table)}};
 load(table)
 }
-async function load(t){const el=$("records");const {data,error}=await db.from(t).select("*").order("created_at",{ascending:false}).limit(30);if(error){el.innerHTML='<div class="empty error">Unable to load '+t+': '+error.message+'</div>';return}if(!data?.length){el.innerHTML='<div class="empty">No records yet.</div>';return}const cols=Object.keys(data[0]).filter(k=>!["id","created_by","updated_at"].includes(k)).slice(0,6);el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+(t==="products"&&profile.role==="admin"?"<th>Action</th>":"")+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(r[c]??"—").replaceAll("<","&lt;")+'</td>').join("")+(t==="products"&&profile.role==="admin"?'<td><button class="secondary" data-edit-product="'+r.id+'">Edit</button></td>':"")+'</tr>').join("")+'</tbody></table>';if(t==="products"&&profile.role==="admin")el.querySelectorAll("[data-edit-product]").forEach(b=>b.onclick=async()=>{const row=data.find(x=>x.id===b.dataset.editProduct);const name=prompt("Product name",row.name);if(name===null)return;const sku=prompt("Product code / SKU",row.sku||"");if(sku===null)return;const unit=prompt("Unit",row.unit||"Piece");if(unit===null)return;const price=prompt("Base price (₹)",row.base_price);if(price===null)return;const gst=prompt("GST rate (%)",row.gst_rate);if(gst===null)return;const patch={name:name.trim(),sku:sku.trim()||null,unit:unit.trim()||"Piece",base_price:Number(price),gst_rate:Number(gst)};if(!patch.name||!Number.isFinite(patch.base_price)||patch.base_price<0||!Number.isFinite(patch.gst_rate)||patch.gst_rate<0||patch.gst_rate>100){alert("Please enter valid product details.");return}const {error}=await db.from("products").update(patch).eq("id",row.id);if(error)alert("Update failed: "+error.message);else{alert("Product updated successfully.");load("products")}})}
+async function load(t){
+const el=$("records");
+const {data,error}=await db.from(t).select("*").order("created_at",{ascending:false}).limit(30);
+if(error){el.innerHTML='<div class="empty error">Unable to load '+t+': '+error.message+'</div>';return}
+if(!data?.length){el.innerHTML='<div class="empty">No records yet.</div>';return}
+const cols=Object.keys(data[0]).filter(k=>!["id","created_by","updated_at"].includes(k)).slice(0,6);
+const canEdit=profile.role==="admin"||["companies","contacts","visits","quotations"].includes(t);
+const actions=canEdit?'<th>Action</th>':"";
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(r[c]??"—").replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td><button class="secondary" data-edit-row="'+r.id+'">Edit</button></td>':"")+'</tr>').join("")+'</tbody></table>';
+if(!canEdit)return;
+const editable={
+companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
+contacts:["full_name","designation","specialty","phone","email","notes"],
+products:["name","sku","description","unit","base_price","gst_rate","is_active"],
+visits:["visit_at","purpose","discussion_notes","outcome","next_follow_up_at","customer_email","customer_phone","requirement_model","proposed_rate","quantity","required_delivery_date","visit_remarks","status"],
+quotations:["quotation_number","quotation_date","valid_until","status","notes","admin_remarks","customer_email","customer_phone","requirement_model","proposed_rate","approved_rate","quantity","gst_rate","required_delivery_date","sent_via"]
+};
+el.querySelectorAll("[data-edit-row]").forEach(b=>b.onclick=async()=>{
+const row=data.find(x=>x.id===b.dataset.editRow);const keys=(editable[t]||[]).filter(k=>Object.prototype.hasOwnProperty.call(row,k));
+if(!keys.length){alert("No editable fields are configured for this record.");return}
+const patch={};
+for(const key of keys){
+if(t==="products"&&key==="is_active")continue;
+const label=key.replaceAll("_"," ");
+const current=row[key]??"";
+const value=prompt("Edit "+label,current===null?"":String(current));
+if(value===null)return;
+if(["base_price","gst_rate","proposed_rate","approved_rate","quantity"].includes(key)){if(value.trim()===""){patch[key]=null;continue}const n=Number(value);if(!Number.isFinite(n)){alert("Enter a valid number for "+label);return}patch[key]=n}
+else patch[key]=value.trim()===""?null:value.trim();
+}
+if(t==="products"){if(!patch.name||patch.base_price<0||patch.gst_rate<0||patch.gst_rate>100){alert("Product name, price and GST must be valid.");return}}
+if(t==="contacts"&&!patch.full_name){alert("Contact name is required.");return}
+if(t==="companies"&&!patch.name){alert("Company name is required.");return}
+if(t==="visits"&&patch.quantity!==undefined&&patch.quantity!==null&&patch.quantity<=0){alert("Quantity must be greater than zero.");return}
+const {error:updateError}=await db.from(t).update(patch).eq("id",row.id);
+if(updateError)alert("Update failed: "+updateError.message);else{alert("Record updated successfully.");load(t)}
+});
+}
 function companies(){formPage("Companies",[{name:"name",label:"Company name",required:true},{name:"company_type",label:"Company type (Pharma / Corporate / Distributor)"},{name:"address",label:"Address",area:true},{name:"city",label:"City"},{name:"state",label:"State"},{name:"pincode",label:"Pincode"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"website",label:"Website"},{name:"notes",label:"Notes",area:true}],"companies")}
 function contacts(){formPage("Doctors / Contacts",[{name:"company_id",label:"Select company",select:"companies",required:true},{name:"full_name",label:"Doctor / PMT / contact name",required:true},{name:"designation",label:"Designation"},{name:"specialty",label:"Speciality"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"notes",label:"Notes",area:true}],"contacts")}
 function products(){formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku",label:"Product code"},{name:"description",label:"Description",area:true},{name:"unit",label:"Unit",value:"Piece",required:true},{name:"base_price",label:"Base price (₹)",type:"number",value:"0",required:true},{name:"gst_rate",label:"GST rate (%)",type:"number",value:"0",required:true}],"products")}
