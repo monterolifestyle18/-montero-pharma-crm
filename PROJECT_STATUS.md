@@ -56,3 +56,7 @@ Last updated: 2026-12-06
 ## Product master correction support (2026-12-06)
 - Live screenshot confirmed first product insert succeeded, but values saved differed from intended test values: SKU 9010 (expected 9045), unit 20 (expected Piece), product name `Maxx BallPen -Red` (expected `Maxx Ballpen Red`); price ₹25 and GST 18% matched.
 - Commit `c5906fc3d5f01f6859ff812322e109e7c1788852`: added Admin-only Edit action to product list so the saved row can be corrected in-app; prompts validate name, SKU, unit, base price and GST. Await Cloudflare deployment and live correction test.
+
+
+## Company and PMT master workflow (2026-12-06)
+- Commit `dc6ad367dcf867a76c03ec2640f84f5cffdc836d`: Company form expanded with type, address, pincode, phone, email and website. Contacts now select a company from the shared companies table instead of manually entering UUID. Visit form now selects company and contact from existing masters. Needs live Cloudflare deployment and test with a test company/contact.
