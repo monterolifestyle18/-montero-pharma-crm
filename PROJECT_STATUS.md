@@ -2,6 +2,20 @@
 
 Last updated: 2026-12-06
 
+## Supabase audit completed (2026-12-06)
+- Owner ran a read-only schema/RLS audit query successfully.
+- Eight expected public tables exist: companies, contacts, products, profiles, quotation_items, quotations, visit_samples, visits.
+- RLS is enabled on all eight tables; `relforcerowsecurity` is false on all eight.
+- `profiles` columns: id, full_name, role, is_active, created_at, updated_at. No email column; authentication email is separate.
+- Visible Admin profile: role=admin, is_active=true, full_name is empty. Do not update without owner confirmation.
+- Visits policies scope reads/updates/deletes to staff_id=auth.uid() or admin; inserts require active user and own staff_id.
+- Quotations reads are scoped to creator or admin. Insert policy allows draft/pending_approval and checks creator/active user; further audit needed to ensure employees cannot set approval/sent fields on insert or bypass approval workflow.
+- Companies/contacts are readable by active users; create own rows; update own or admin; delete admin-only. This supports shared read access to masters.
+- Product management is admin-only; active users can read active products.
+- Profiles policies: admin manage all; users read own or admin.
+- RLS conditions were inspected from pg_policies; helper function definitions, triggers, constraints, and auth-user/profile mapping still need review.
+
+
 ## Current verified state
 - Production frontend is hosted at Cloudflare Pages: https://montero-pharma-crm.pages.dev
 - Marketing trial route: https://montero-pharma-crm.pages.dev/marketing/
