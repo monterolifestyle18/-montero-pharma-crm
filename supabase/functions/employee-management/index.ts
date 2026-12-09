@@ -21,15 +21,18 @@ Deno.serve(async (req) => {
   if (!url || !service) return reply({ error: "Function secrets are not configured." }, 500);
 
   const authHeader = req.headers.get("Authorization") ?? "";
-  const tokenMatch = authHeader.match(/^Bearer\\s+([^.]+)\\.([^.]+)\\.([^.]+)$/);
-  if (!tokenMatch) return reply({ error: "Sign-in required." }, 401);
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const tokenParts = token.split(".");
+  if (tokenParts.length !== 3 || !tokenParts[1]) {
+    return reply({ error: "Sign-in required." }, 401);
+  }
 
   // The Supabase Edge gateway verifies this JWT before this handler runs (verify_jwt=true).
   // Read only the verified subject here, then enforce the Admin role and active status
   // against the database using the server-only service-role client.
   let callerId = "";
   try {
-    const payload = tokenMatch[2].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = tokenParts[1].replace(/-/g, "+").replace(/_/g, "/");
     const decoded = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
     if (typeof decoded.sub === "string") callerId = decoded.sub;
   } catch {
