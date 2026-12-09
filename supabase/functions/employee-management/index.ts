@@ -1,6 +1,6 @@
 // MONTERO CRM — Admin-only employee management
 // Deploy as: supabase functions deploy employee-management
-// Supabase provides SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY; SITE_URL is an optional redirect override.
+// Supabase provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; SITE_URL is an optional redirect override.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -17,9 +17,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anon || !service) return reply({ error: "Function secrets are not configured." }, 500);
+  if (!url || !service) return reply({ error: "Function secrets are not configured." }, 500);
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const tokenMatch = authHeader.match(/^Bearer\\s+([^.]+)\\.([^.]+)\\.([^.]+)$/);
@@ -89,7 +88,7 @@ Deno.serve(async (req) => {
     if (!body.user_id || typeof body.is_active !== "boolean") {
       return reply({ error: "User ID and active status are required." }, 400);
     }
-    if (body.user_id === caller.id) return reply({ error: "You cannot deactivate your own Admin account." }, 400);
+    if (body.user_id === callerId) return reply({ error: "You cannot deactivate your own Admin account." }, 400);
     const { data: target, error: targetError } = await admin
       .from("profiles").select("role").eq("id", body.user_id).single();
     if (targetError || target?.role !== "marketing") return reply({ error: "Marketing employee not found." }, 404);
