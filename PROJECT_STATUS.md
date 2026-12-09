@@ -110,3 +110,11 @@ Last updated: 2026-12-06
 - Required Supabase setup before use: deploy function `employee-management`; configure Edge Function secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SITE_URL=https://montero-pharma-crm.pages.dev`. Never expose service-role key in browser/GitHub.
 - After deployment, test with Admin: list existing users, invite one test Marketing email, verify matching `profiles` row (`role=marketing`, `is_active=true`), accept invitation/set password, and confirm login opens Daily Visits. Test deactivate/reactivate. Do not use real employee accounts until these checks pass.
 - Known scope: password reset UI and employee visit-count reporting are not included in this initial implementation; add after core invite/login path is verified.
+
+
+## Company and Division quick-add controls (2026-12-09)
+- Branch: `feature/quick-add-company-division`; Draft PR #1 targets `main`.
+- Root authenticated CRM frontend adds **+ Add New Company** beside Company dropdowns in Doctors / Contacts and Daily Visits, and **+ Add New Division** beside the Division dropdown in Doctors / Contacts. New records are selected immediately after successful insert; duplicate names are checked before insert.
+- Company creation relies on the existing companies INSERT policy documented in the 2026-12-06 RLS audit (active users can create their own rows). Division staff INSERT policy was added in the live project during the 2026-12-09 session and is now also recorded in the migration with an ownership check (`created_by = auth.uid()`).
+- GitHub reports the PR commit's Netlify deploy-preview status as successful. This is a preview only; it is not Production. The established Production URL is Cloudflare Pages: https://montero-pharma-crm.pages.dev. Do not confuse the Netlify onboarding page with the CRM app or create a new Netlify site.
+- **Not merged / not production-deployed.** Admin and Marketing authenticated runtime tests, company/division insert tests, and mobile layout checks remain outstanding. Do not enter real customer data or issue quotations until these tests pass.
