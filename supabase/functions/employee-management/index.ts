@@ -1,6 +1,6 @@
 // MONTERO CRM — Admin-only employee management
 // Deploy as: supabase functions deploy employee-management
-// Required Edge Function secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SITE_URL
+// Supabase provides SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY; SITE_URL is an optional redirect override.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
