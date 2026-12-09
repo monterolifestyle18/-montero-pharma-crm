@@ -118,3 +118,10 @@ Last updated: 2026-12-06
 - Company creation relies on the existing companies INSERT policy documented in the 2026-12-06 RLS audit (active users can create their own rows). Division staff INSERT policy was added in the live project during the 2026-12-09 session and is now also recorded in the migration with an ownership check (`created_by = auth.uid()`).
 - GitHub reports the PR commit's Netlify deploy-preview status as successful. This is a preview only; it is not Production. The established Production URL is Cloudflare Pages: https://montero-pharma-crm.pages.dev. Do not confuse the Netlify onboarding page with the CRM app or create a new Netlify site.
 - **Not merged / not production-deployed.** Admin and Marketing authenticated runtime tests, company/division insert tests, and mobile layout checks remain outstanding. Do not enter real customer data or issue quotations until these tests pass.
+
+
+## Marketing workspace guardrails (2026-12-09)
+- Commit `10c830e14287413da79222640a03a47c3eb72b8b` on `feature/quick-add-company-division` limits Marketing navigation to **New Visit**, **Doctors / Contacts**, and **Products**; Admin-only pages are also blocked by the page router if opened directly.
+- Marketing visit list explicitly filters by the signed-in profile's `staff_id`; the Supabase RLS policy remains the actual security boundary.
+- New Visit date/time now defaults to the user's current local date and time, while remaining editable.
+- This is still a branch/PR change, not a Production deployment. It has not yet been runtime-tested with a Marketing login. The employee-management Edge Function is still not deployed and needs the project owner's Supabase secret configuration; no secrets were requested or committed.
