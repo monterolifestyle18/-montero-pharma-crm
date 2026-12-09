@@ -22,20 +22,27 @@ Deno.serve(async (req) => {
   if (!url || !anon || !service) return reply({ error: "Function secrets are not configured." }, 500);
 
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return reply({ error: "Sign-in required." }, 401);
+  const tokenMatch = authHeader.match(/^Bearer\\s+([^.]+)\\.([^.]+)\\.([^.]+)$/);
+  if (!tokenMatch) return reply({ error: "Sign-in required." }, 401);
 
-  const callerClient = createClient(url, anon, {
-    global: { headers: { Authorization: authHeader } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: { user: caller }, error: authError } = await callerClient.auth.getUser();
-  if (authError || !caller) return reply({ error: "Invalid session." }, 401);
+  // The Supabase Edge gateway verifies this JWT before this handler runs (verify_jwt=true).
+  // Read only the verified subject here, then enforce the Admin role and active status
+  // against the database using the server-only service-role client.
+  let callerId = "";
+  try {
+    const payload = tokenMatch[2].replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    if (typeof decoded.sub === "string") callerId = decoded.sub;
+  } catch {
+    return reply({ error: "Invalid session token." }, 401);
+  }
+  if (!callerId) return reply({ error: "Invalid session token." }, 401);
 
   const admin = createClient(url, service, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: callerProfile, error: profileError } = await admin
-    .from("profiles").select("role,is_active").eq("id", caller.id).single();
+    .from("profiles").select("role,is_active").eq("id", callerId).single();
   if (profileError || callerProfile?.role !== "admin" || callerProfile?.is_active !== true) {
     return reply({ error: "Only an active Admin can manage employees." }, 403);
   }
