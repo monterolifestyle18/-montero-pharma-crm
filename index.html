@@ -17,7 +17,7 @@
 .primary:hover{background:#102b52}
 .card,.panel{border-color:#e6e0d4}
 .top{border-bottom-color:#e6e0d4}
-</style></head><body>
+.select-with-add{display:flex;gap:8px;align-items:stretch}.select-with-add select{flex:1;min-width:0}.select-with-add button{white-space:nowrap;flex:0 0 auto}@media(max-width:740px){.select-with-add{flex-wrap:wrap}.select-with-add button{width:100%}} </style></head><body>
 <div id="login" class="login"><div class="panel"><div class="brand"><svg class="montero-mark" viewBox="0 0 86 72" aria-label="MONTERO diamond logo" role="img"><polygon points="29,0 43,22 29,44 15,22" fill="#101010"/><polygon points="57,0 71,22 57,44 43,22" fill="#101010"/><polygon points="15,27 29,49 15,71 1,49" fill="#d7192d"/><polygon points="43,27 57,49 43,71 29,49" fill="#d7192d"/><polygon points="71,27 85,49 71,71 57,49" fill="#d7192d"/></svg><span class="wordmark">MONTERO</span><span class="tagline">The Pocket Jewel</span></div><div class="sub">PHARMA CRM · The Pocket Jewel</div><h2>Sign in</h2><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Work email"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div><button class="primary" style="width:100%" id="loginBtn">Sign in securely</button><p id="loginMsg" class="muted"></p><p class="muted">Staff accounts are created by your administrator. Public sign-up is disabled.</p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div><div class="brand"><span class="wordmark">MONTERO</span></div><small>PHARMA CRM</small></div><nav class="nav" id="nav"></nav><div class="muted">The Pocket Jewel</div></aside><main class="main"><header class="top"><strong id="pageTitle">Dashboard</strong><span id="userLabel"></span><button class="secondary" id="logoutBtn">Sign out</button></header><section class="wrap" id="view"></section></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
@@ -31,15 +31,48 @@ function nav(){$("nav").innerHTML=pages.filter(p=>(p[0]!=="approvals"&&p[0]!=="d
 function go(p){active=p;nav();$("pageTitle").textContent=pages.find(x=>x[0]===p)?.[1]||p;({dashboard,companies,contacts,products,visits,quotations,approvals,divisions,employees}[p]||dashboard)()}
 async function count(t){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});return error?"—":count}
 async function dashboard(){$("view").innerHTML='<div class="head"><div><h1>Welcome, '+(profile.full_name||"Team")+'</h1><div class="muted">MONTERO Pharma CRM overview</div></div></div><div class="stats"><div class="card">Companies<div class="num" id="n1">…</div></div><div class="card">Contacts<div class="num" id="n2">…</div></div><div class="card">Products<div class="num" id="n3">…</div></div><div class="card">Visits<div class="num" id="n4">…</div></div></div><div class="card" style="margin-top:15px"><b>Shared workspace</b><p class="muted">Manage pharma relationships, field visits, product information and quotation workflow. Admin approval is required before quotations are sent.</p><div id="dbmsg" class="muted">Checking database…</div></div>';for(const [id,t] of [["n1","companies"],["n2","contacts"],["n3","products"],["n4","visits"]])$(id).textContent=await count(t);$("dbmsg").textContent="Signed in. Database queries are protected by Supabase access policies."}
+async function addMasterOption(table,selectEl){
+if(!selectEl)return;
+const isCompany=table==="companies";
+const label=isCompany?"new pharma company":"new division";
+const entered=prompt("Enter "+label+" name:");
+if(entered===null)return;
+const name=entered.trim();
+if(!name){alert("Please enter a name.");return}
+const msg=$("saveMsg");
+const {data:existingRows,error:lookupError}=await db.from(table).select(isCompany?"id,name":"id,name,is_active");
+if(lookupError){if(msg)setmsg(msg,lookupError.message,"error");else alert(lookupError.message);return}
+const existing=(existingRows||[]).find(row=>String(row.name||"").trim().toLowerCase()===name.toLowerCase());
+if(existing){
+if(!isCompany&&existing.is_active===false){const note="This division already exists but is inactive. Please ask Admin to activate it.";if(msg)setmsg(msg,note,"error");else alert(note);return}
+if(!Array.from(selectEl.options).some(option=>option.value===existing.id))selectEl.add(new Option(existing.name,existing.id));
+selectEl.value=existing.id;
+selectEl.dispatchEvent(new Event("change",{bubbles:true}));
+if(msg)setmsg(msg,(isCompany?"Company":"Division")+" already exists; selected the existing record.","ok");
+return;
+}
+const {data:userData,error:userError}=await db.auth.getUser();
+if(userError||!userData?.user){const note=userError?.message||"Please sign in again.";if(msg)setmsg(msg,note,"error");else alert(note);return}
+const payload=isCompany?{name,company_type:"Pharma",created_by:userData.user.id}:{name,created_by:userData.user.id};
+const {data,error}=await db.from(table).insert(payload).select("id,name").single();
+if(error){if(msg)setmsg(msg,error.message,"error");else alert(error.message);return}
+selectEl.add(new Option(data.name,data.id));
+selectEl.value=data.id;
+selectEl.dispatchEvent(new Event("change",{bubbles:true}));
+if(msg)setmsg(msg,(isCompany?"Company":"Division")+" added successfully and selected.","ok");
+}
+
 function formPage(title,fields,table){
 const fieldMarkup=fields.map(f=>{
 const label='<label>'+f.label+'</label>';
 const common=' name="'+f.name+'" '+(f.required?'required':'')+(f.value!==undefined?' value="'+f.value+'"':'')+' placeholder="'+(f.placeholder||"")+'"';
 const control=f.area?'<textarea'+common+' rows="3"></textarea>':f.select?'<select'+common+'><option value="">Loading options…</option></select>':'<input'+common+' type="'+(f.type||"text")+'">';
-return '<div class="field">'+label+control+'</div>';
+const addButton=f.select==="companies"?'<button type="button" class="secondary" data-add-master="companies" data-field="'+f.name+'">+ Add New Company</button>':f.select==="divisions"?'<button type="button" class="secondary" data-add-master="divisions" data-field="'+f.name+'">+ Add New Division</button>':"";
+return '<div class="field">'+label+(addButton?'<div class="select-with-add">'+control+addButton+'</div>':control)+'</div>';
 }).join("");
 $("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
 fields.filter(f=>f.select==="companies").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("companies").select("id,name").order("name");if(error){el.innerHTML='<option value="">Unable to load companies</option>';return}el.innerHTML='<option value="">Select company</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.name).replaceAll("<","&lt;")+'</option>').join("");});fields.filter(f=>f.select==="divisions").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){el.innerHTML='<option value="">Division master not ready</option>';return}el.innerHTML='<option value="">Select division</option>'+(data||[]).map(d=>'<option value="'+d.id+'">'+String(d.name).replaceAll("<","&lt;")+'</option>').join("");});
+$("f").querySelectorAll("[data-add-master]").forEach(button=>{button.addEventListener("click",async()=>{const select=$("f").querySelector('[name="'+button.dataset.field+'"]');await addMasterOption(button.dataset.addMaster,select);});});
 fields.filter(f=>f.select==="contacts").forEach(f=>{
 const el=$("f").querySelector('[name="'+f.name+'"]');
 const companyEl=$("f").querySelector('[name="company_id"]');
