@@ -62,8 +62,7 @@ Deno.serve(async (req) => {
     if (!full_name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return reply({ error: "Enter a valid employee name and email." }, 400);
     }
-    const siteUrl = Deno.env.get("SITE_URL");
-    if (!siteUrl) return reply({ error: "SITE_URL secret is not configured." }, 500);
+    const siteUrl = Deno.env.get("SITE_URL") ?? "https://montero-pharma-crm.pages.dev";
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { full_name, role: "marketing" },
       redirectTo: siteUrl,
