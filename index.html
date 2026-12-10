@@ -124,13 +124,13 @@ const el=$("records");
 const sourceTable=t==="_divisions"?"divisions":t;let request=sourceTable==="contacts"?db.from(sourceTable).select("*, divisions(name)"):db.from(sourceTable).select("*");if(t==="visits"&&profile.role==="marketing")request=request.eq("staff_id",profile.id);const {data,error}=await request.order("created_at",{ascending:false}).limit(30);
 if(error){el.innerHTML='<div class="empty error">Unable to load '+t+': '+error.message+'</div>';return}
 if(!data?.length){el.innerHTML='<div class="empty">No records yet.</div>';return}
-const cols=Object.keys(data[0]).filter(k=>!["id","created_by","updated_at","division_id","divisions"].includes(k)).slice(0,6);if(t==="contacts")cols.push("division_name");
+const cols=t==="products"?["name","sku","description","unit","base_price","gst_rate","approval_status","is_active"]:Object.keys(data[0]).filter(k=>!["id","created_by","updated_at","division_id","divisions"].includes(k)).slice(0,6);if(t==="contacts")cols.push("division_name");
 const rowCanEdit=r=>profile.role==="admin"||
  (t==="visits"?r.staff_id===profile.id:
   (["companies","contacts","quotations"].includes(t)&&r.created_by===profile.id&&(t!=="quotations"||r.status==="draft")));
 const canEdit=data.some(rowCanEdit);
 const actions=canEdit?'<th>Action</th>':"";
-el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+'</td>':"")+'</tr>').join("")+'</tbody></table>';
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
 if(!canEdit)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
@@ -139,6 +139,8 @@ products:["name","sku","description","unit","base_price","gst_rate","is_active"]
 visits:["visit_at","purpose","discussion_notes","outcome","next_follow_up_at","customer_email","customer_phone","requirement_model","proposed_rate","quantity","required_delivery_date","visit_remarks","status"],
 quotations:["quotation_number","quotation_date","valid_until","status","notes","admin_remarks","customer_email","customer_phone","requirement_model","proposed_rate","approved_rate","quantity","gst_rate","required_delivery_date","sent_via"]
 };
+el.querySelectorAll("[data-approve-product]").forEach(b=>b.onclick=()=>approveProductSubmission(b.dataset.approveProduct,true));
+el.querySelectorAll("[data-reject-product]").forEach(b=>b.onclick=()=>{if(confirm("Reject this product submission?"))approveProductSubmission(b.dataset.rejectProduct,false)});
 el.querySelectorAll("[data-edit-row]").forEach(b=>b.onclick=async()=>{
 const row=data.find(x=>x.id===b.dataset.editRow);const keys=(editable[t]||[]).filter(k=>Object.prototype.hasOwnProperty.call(row,k));
 if(!keys.length){alert("No editable fields are configured for this record.");return}
@@ -183,12 +185,29 @@ function divisions(){if(profile.role!=="admin"){$("view").innerHTML="<div class=
 function companies(){formPage("Companies",[{name:"name",label:"Company name",required:true},{name:"company_type",label:"Company type (Pharma / Corporate / Distributor)"},{name:"address",label:"Address",area:true},{name:"city",label:"City"},{name:"state",label:"State"},{name:"pincode",label:"Pincode"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"website",label:"Website"},{name:"notes",label:"Notes",area:true}],"companies")}
 function contacts(){formPage("Doctors / Contacts",[{name:"company_id",label:"Select company",select:"companies",required:true},{name:"full_name",label:"Doctor / PMT / contact name",required:true},{name:"designation",label:"Designation"},{name:"division_id",label:"Division",select:"divisions"},{name:"specialty",label:"Speciality"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"notes",label:"Notes",area:true}],"contacts")}
 function products(){
-if(profile.role==="marketing"){
-$("view").innerHTML='<div class="head"><div><h1>Products</h1><div class="muted">Active product master</div></div></div><div class="notice">Marketing can view active products. New product creation, image management and price/GST changes are Admin-controlled in this version. Please ask Admin to add or update a product.</div><div id="records" class="tablewrap"><div class="empty">Loading products…</div></div>';
-load("products");
-return;
+if(profile.role==="admin"){
+ formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku",label:"Product code"},{name:"description",label:"Description",area:true},{name:"unit",label:"Unit",value:"Piece",required:true},{name:"base_price",label:"Base price (₹)",type:"number",value:"0",required:true},{name:"gst_rate",label:"GST rate (%)",type:"number",value:"0",required:true}],"products");
+ return;
 }
-formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku",label:"Product code"},{name:"description",label:"Description",area:true},{name:"unit",label:"Unit",value:"Piece",required:true},{name:"base_price",label:"Base price (₹)",type:"number",value:"0",required:true},{name:"gst_rate",label:"GST rate (%)",type:"number",value:"0",required:true}],"products");
+$("view").innerHTML='<div class="head"><div><h1>Products</h1><div class="muted">Submit new pen models for Admin approval</div></div></div><div class="notice">Your product submission will remain inactive until Admin approves its name, rate and GST. Existing active products remain available in quotation dropdowns.</div><div class="card"><form id="productRequestForm" class="formgrid"><div class="field"><label>Product / model name *</label><input id="requestProductName" required maxlength="160"></div><div class="field"><label>Product code / SKU</label><input id="requestProductSku" maxlength="80"></div><div class="field"><label>Unit *</label><input id="requestProductUnit" value="Piece" required maxlength="40"></div><div class="field"><label>Proposed base price (₹) *</label><input id="requestProductPrice" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>Proposed GST (%) *</label><input id="requestProductGst" type="number" min="0" max="100" step="0.01" value="18" required></div><div class="field full"><label>Description / model details</label><textarea id="requestProductDescription" rows="3" maxlength="1500"></textarea></div><div class="field full"><button class="primary" type="submit">Submit product for Admin approval</button><span id="productRequestMsg" class="muted"></span></div></form></div><h2 style="margin-top:22px">Active products and your submissions</h2><div id="records" class="tablewrap"><div class="empty">Loading products…</div></div>';
+$("productRequestForm").onsubmit=submitProductRequest;
+load("products");
+}
+async function submitProductRequest(e){
+ e.preventDefault();const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("productRequestMsg");btn.disabled=true;setmsg(msg,"Submitting product for approval…");
+ const name=$("requestProductName").value.trim(),sku=$("requestProductSku").value.trim(),unit=$("requestProductUnit").value.trim(),price=Number($("requestProductPrice").value),gst=Number($("requestProductGst").value);
+ if(!name||!unit||!Number.isFinite(price)||price<0||!Number.isFinite(gst)||gst<0||gst>100){btn.disabled=false;setmsg(msg,"Please enter a valid product name, unit, price and GST.","error");return}
+ const {error}=await db.from("products").insert({name:name,sku:sku||null,description:$("requestProductDescription").value.trim()||null,unit:unit,base_price:price,gst_rate:gst,created_by:profile.id,is_active:false,approval_status:"pending"});
+ btn.disabled=false;
+ if(error){setmsg(msg,error.message,"error");return}
+ setmsg(msg,"Product submitted. It will appear in active dropdowns after Admin approval.","ok");$("productRequestForm").reset();$("requestProductUnit").value="Piece";$("requestProductGst").value="18";load("products");
+}
+async function approveProductSubmission(id,approved){
+ if(profile.role!=="admin"){alert("Only Admin can approve or reject products.");return}
+ const update=approved?{approval_status:"approved",is_active:true}:{approval_status:"rejected",is_active:false};
+ const {error}=await db.from("products").update(update).eq("id",id);
+ if(error){alert("Product review failed: "+error.message);return}
+ toast(approved?"Product approved and activated.":"Product rejected.");load("products");
 }
 function localDateTimeValue(){const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());return now.toISOString().slice(0,16)}
 function visits(){formPage("Daily Visits",[{name:"company_id",label:"Select company",select:"companies"},{name:"contact_id",label:"Select contact",select:"contacts"},{name:"visit_at",label:"Visit date and time",type:"datetime-local",value:localDateTimeValue(),required:true},{name:"purpose",label:"Visit type / purpose"},{name:"discussion_notes",label:"Discussion notes",area:true},{name:"outcome",label:"Visit outcome"},{name:"next_follow_up_at",label:"Next follow-up",type:"datetime-local"},{name:"customer_email",label:"Customer email"},{name:"customer_phone",label:"Customer phone"},{name:"requirement_model",label:"Required model"},{name:"proposed_rate",label:"Proposed rate (₹)",type:"number"},{name:"quantity",label:"Quantity",type:"number",value:"1"},{name:"required_delivery_date",label:"Required delivery date",type:"date"},{name:"visit_remarks",label:"Visit remarks",area:true}],"visits")}
