@@ -218,3 +218,11 @@ This section supersedes older notes above wherever a feature was later implement
 - Email sending is manual via the user's mail app; PDF attachment is manual. No integrated mail provider is configured.
 - Product images are stored in the private existing `visit-samples` bucket, not a dedicated product-images bucket; object access is role/owner scoped.
 - No zero-error or production certification claim is warranted until the signed-in browser tests and remaining dashboard Auth settings are completed. Keep Production untouched until then.
+
+
+### Final UI wiring check — 2026-12-10
+- Visit sample photo buttons are wired to the private signed-URL gallery.
+- Product image view buttons are wired for Marketing owners/Admin; product images remain private.
+- Marketing boot path explicitly opens `visits` (labelled **New Visit**) after login.
+- Latest branch inline app script and service worker both pass JavaScript syntax parsing.
+- Latest code head after these wiring fixes: `925d62c5ed5a129e69dffcdc47ffccb099bd490d`. Cloudflare auto-preview for this exact head must be confirmed before using its deployment URL.
