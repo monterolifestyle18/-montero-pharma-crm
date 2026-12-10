@@ -192,7 +192,257 @@ formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku
 }
 function localDateTimeValue(){const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());return now.toISOString().slice(0,16)}
 function visits(){formPage("Daily Visits",[{name:"company_id",label:"Select company",select:"companies"},{name:"contact_id",label:"Select contact",select:"contacts"},{name:"visit_at",label:"Visit date and time",type:"datetime-local",value:localDateTimeValue(),required:true},{name:"purpose",label:"Visit type / purpose"},{name:"discussion_notes",label:"Discussion notes",area:true},{name:"outcome",label:"Visit outcome"},{name:"next_follow_up_at",label:"Next follow-up",type:"datetime-local"},{name:"customer_email",label:"Customer email"},{name:"customer_phone",label:"Customer phone"},{name:"requirement_model",label:"Required model"},{name:"proposed_rate",label:"Proposed rate (₹)",type:"number"},{name:"quantity",label:"Quantity",type:"number",value:"1"},{name:"required_delivery_date",label:"Required delivery date",type:"date"},{name:"visit_remarks",label:"Visit remarks",area:true}],"visits")}
-function quotations(){$("view").innerHTML='<div class="head"><h1>Quotations</h1></div><div class="notice">Quotation creation, product-wise GST calculation and PDF dispatch need final schema and approval-workflow verification before use. Do not send quotations from this initial build.</div><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';load("quotations")}
-function approvals(){$("view").innerHTML='<div class="head"><h1>Admin approvals</h1></div><div class="notice">Approval actions will be enabled after verifying the live quotation schema and database policies.</div><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';load("quotations")}
+let quotationProductCache=[];
+let quotationContactCache=[];
+let quotationLineCounter=0;
+function quotationMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function quotationStatusLabel(status){return String(status||"draft").replaceAll("_"," ")}
+function quotations(){
+ $("view").innerHTML='<div class="head"><div><h1>Quotations</h1><div class="muted">Product-wise rates and GST · Admin approval before dispatch</div></div><button class="primary" id="newQuotationBtn" type="button">+ Create quotation</button></div><div class="notice">Every quotation is saved as pending approval. Admin must approve the final unit rate and GST for each product line before it can be sent. Use Preview to print or save a PDF.</div><div id="quoteList" class="tablewrap"><div class="empty">Loading quotations…</div></div>';
+ $("newQuotationBtn").onclick=createQuotationForm;
+ loadQuotations();
+}
+async function loadQuotations(){
+ const el=$("quoteList");if(!el)return;
+ el.innerHTML='<div class="empty">Loading quotations…</div>';
+ const [quotesResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").order("created_at",{ascending:false}).limit(200),
+  db.from("companies").select("id,name"),
+  db.from("contacts").select("id,full_name,company_id")
+ ]);
+ if(quotesResult.error){el.innerHTML='<div class="empty error">Unable to load quotations: '+escapeHtml(quotesResult.error.message)+'</div>';return}
+ if(companiesResult.error||contactsResult.error){el.innerHTML='<div class="empty error">Unable to load customer details. '+escapeHtml((companiesResult.error||contactsResult.error).message)+'</div>';return}
+ const companies=new Map((companiesResult.data||[]).map(x=>[x.id,x.name]));
+ const contacts=new Map((contactsResult.data||[]).map(x=>[x.id,x.full_name]));
+ const quotes=quotesResult.data||[];
+ if(!quotes.length){el.innerHTML='<div class="empty">No quotations yet. Select “Create quotation” to prepare the first one.</div>';return}
+ const itemsResult=await db.from("quotation_items").select("quotation_id,id");
+ if(itemsResult.error){el.innerHTML='<div class="empty error">Unable to load quotation items: '+escapeHtml(itemsResult.error.message)+'</div>';return}
+ const counts=new Map();(itemsResult.data||[]).forEach(x=>counts.set(x.quotation_id,(counts.get(x.quotation_id)||0)+1));
+ const rows=quotes.map(q=>{
+  let action='<button class="secondary" type="button" onclick="previewQuotation(\''+q.id+'\')">Preview / PDF</button>';
+  if(profile.role==="admin"&&q.status==="pending_approval")action+='<button class="primary" type="button" onclick="reviewQuotation(\''+q.id+'\')">Review / approve</button>';
+  if(profile.role==="admin"&&q.status==="approved")action+='<button class="secondary" type="button" onclick="prepareQuotationEmail(\''+q.id+'\')">Prepare email</button><button class="primary" type="button" onclick="markQuotationSent(\''+q.id+'\')">Mark sent</button>';
+  if(q.status==="draft"&&q.created_by===profile.id)action+='<button class="primary" type="button" onclick="submitDraftQuotation(\''+q.id+'\')">Submit for approval</button>';
+  return '<tr><td><b>'+escapeHtml(q.quotation_number||"—")+'</b><br><span class="muted">'+escapeHtml(q.quotation_date||"")+'</span></td><td>'+escapeHtml(companies.get(q.company_id)||"—")+'<br><span class="muted">'+escapeHtml(contacts.get(q.contact_id)||"")+'</span></td><td>'+Number(counts.get(q.id)||0)+' line(s)<br><span class="muted">'+escapeHtml(q.requirement_model||"")+'</span></td><td>'+quotationMoney(q.grand_total)+'</td><td><span class="pill '+(q.status==="approved"||q.status==="sent"?"green":q.status==="rejected"?"red":"amber")+'">'+escapeHtml(quotationStatusLabel(q.status))+'</span></td><td><div class="actions">'+action+'</div></td></tr>';
+ }).join("");
+ el.innerHTML='<table><thead><tr><th>Quotation No. / Date</th><th>Customer</th><th>Products</th><th>Proposed total</th><th>Status</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+async function createQuotationForm(){
+ const [companiesResult,contactsResult,productsResult]=await Promise.all([
+  db.from("companies").select("id,name").order("name"),
+  db.from("contacts").select("id,full_name,company_id,email,phone").order("full_name"),
+  db.from("products").select("id,name,sku,description,base_price,gst_rate,is_active").eq("is_active",true).order("name")
+ ]);
+ const problem=companiesResult.error||contactsResult.error||productsResult.error;
+ if(problem){alert("Unable to load quotation masters: "+problem.message);return}
+ quotationProductCache=productsResult.data||[];
+ quotationContactCache=contactsResult.data||[];
+ if(!(companiesResult.data||[]).length){alert("Please add a Company before creating a quotation.");return}
+ if(!quotationProductCache.length){alert("Please ask Admin to add at least one active product before creating a quotation.");return}
+ quotationLineCounter=0;
+ $("view").innerHTML='<div class="head"><div><h1>New quotation</h1><div class="muted">Create a product-wise quote and submit it for Admin approval</div></div><button class="secondary" type="button" onclick="quotations()">Back to quotations</button></div><div class="card"><form id="quotationForm"><div class="formgrid"><div class="field"><label>Pharma company *</label><select id="qCompany" required><option value="">Select company</option>'+(companiesResult.data||[]).map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join("")+'</select></div><div class="field"><label>PMT / Contact</label><select id="qContact"><option value="">Select contact (optional)</option></select></div><div class="field"><label>Customer email</label><input id="qCustomerEmail" type="email" maxlength="254" placeholder="Customer email"></div><div class="field"><label>Customer phone</label><input id="qCustomerPhone" type="tel" maxlength="40" placeholder="Contact number"></div><div class="field"><label>Quotation date</label><input id="qDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></div><div class="field"><label>Valid until</label><input id="qValidUntil" type="date"></div><div class="field"><label>Required delivery date</label><input id="qDelivery" type="date"></div><div class="field"><label>Requirement / model summary</label><input id="qModel" maxlength="500" placeholder="Optional summary"></div></div><h3 style="margin:22px 0 10px">Products and proposed rates</h3><div id="quoteLines"></div><div class="actions" style="margin-top:10px"><button class="secondary" id="addQuoteLine" type="button">+ Add another product</button></div><div class="card" style="margin-top:16px;background:#f7f3e9"><div>Subtotal: <b id="qSubtotal">₹0.00</b></div><div>GST total: <b id="qTax">₹0.00</b></div><div style="font-size:18px;margin-top:8px">Grand total: <b id="qGrandTotal">₹0.00</b></div></div><div class="field" style="margin-top:16px"><label>Notes / remarks</label><textarea id="qNotes" rows="3" maxlength="2000" placeholder="Delivery, packing or customer remarks"></textarea></div><div class="actions" style="margin-top:16px"><button class="primary" id="saveQuotationBtn" type="submit">Save and submit for Admin approval</button><button class="secondary" type="button" onclick="quotations()">Cancel</button></div><p id="quotationFormMessage" class="muted"></p></form></div>';
+ $("qCompany").addEventListener("change",filterQuotationContacts);
+ $("qContact").addEventListener("change",fillQuotationContact);
+ $("addQuoteLine").onclick=addQuotationLine;
+ $("quotationForm").onsubmit=saveQuotation;
+ filterQuotationContacts();
+ addQuotationLine();
+}
+function filterQuotationContacts(){
+ const companyId=$("qCompany").value;const el=$("qContact");if(!el)return;
+ const matches=quotationContactCache.filter(c=>!companyId||c.company_id===companyId);
+ el.innerHTML='<option value="">Select contact (optional)</option>'+matches.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.full_name)+'</option>').join("");
+ fillQuotationContact();
+}
+function fillQuotationContact(){
+ const c=quotationContactCache.find(x=>x.id===$("qContact")?.value);
+ if(c){$("qCustomerEmail").value=c.email||$("qCustomerEmail").value;$("qCustomerPhone").value=c.phone||$("qCustomerPhone").value}
+}
+function quotationProductOptions(){
+ return '<option value="">Select product</option>'+quotationProductCache.map(p=>'<option value="'+p.id+'" data-price="'+Number(p.base_price||0)+'" data-gst="'+Number(p.gst_rate||0)+'">'+escapeHtml(p.name)+(p.sku?' · '+escapeHtml(p.sku):'')+'</option>').join("");
+}
+function addQuotationLine(){
+ const wrap=$("quoteLines");if(!wrap)return;
+ const row=document.createElement("div");row.className="card quote-line";row.style.marginBottom="10px";row.innerHTML='<div class="formgrid"><div class="field"><label>Product *</label><select class="quote-product" required>'+quotationProductOptions()+'</select></div><div class="field"><label>Quantity *</label><input class="quote-qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>Proposed unit rate (₹) *</label><input class="quote-rate" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>GST (%) *</label><input class="quote-gst" type="number" min="0" max="100" step="0.01" value="0" required></div></div><div class="actions" style="justify-content:space-between;margin-top:8px"><span class="muted quote-line-total">Line total: ₹0.00</span><button class="secondary quote-remove" type="button">Remove line</button></div>';
+ wrap.appendChild(row);
+ const product=row.querySelector(".quote-product");const rate=row.querySelector(".quote-rate");const gst=row.querySelector(".quote-gst");const qty=row.querySelector(".quote-qty");
+ product.addEventListener("change",()=>{const o=product.selectedOptions[0];rate.value=o?.dataset.price||0;gst.value=o?.dataset.gst||0;updateQuotationTotals()});
+ [rate,gst,qty].forEach(el=>el.addEventListener("input",updateQuotationTotals));
+ row.querySelector(".quote-remove").onclick=()=>{if(wrap.children.length<=1){alert("At least one product line is required.");return}row.remove();updateQuotationTotals()};
+ const first=product.selectedOptions[0];if(first?.value){rate.value=first.dataset.price||0;gst.value=first.dataset.gst||0}
+ updateQuotationTotals();
+}
+function readQuotationLines(){
+ return Array.from(document.querySelectorAll(".quote-line")).map(row=>{
+  const productId=row.querySelector(".quote-product").value;
+  const product=quotationProductCache.find(p=>p.id===productId);
+  const quantity=Number(row.querySelector(".quote-qty").value);
+  const unitPrice=Number(row.querySelector(".quote-rate").value);
+  const gstRate=Number(row.querySelector(".quote-gst").value);
+  return {product,productId,quantity,unitPrice,gstRate};
+ });
+}
+function updateQuotationTotals(){
+ const rows=readQuotationLines();let subtotal=0,tax=0;
+ rows.forEach((x,i)=>{const base=x.quantity*x.unitPrice;const lineTax=base*x.gstRate/100;subtotal+=base;tax+=lineTax;const label=document.querySelectorAll(".quote-line-total")[i];if(label)label.textContent="Line total: "+quotationMoney(base+lineTax)});
+ if($("qSubtotal"))$("qSubtotal").textContent=quotationMoney(subtotal);
+ if($("qTax"))$("qTax").textContent=quotationMoney(tax);
+ if($("qGrandTotal"))$("qGrandTotal").textContent=quotationMoney(subtotal+tax);
+}
+async function saveQuotation(e){
+ e.preventDefault();
+ const btn=$("saveQuotationBtn");const msg=$("quotationFormMessage");btn.disabled=true;setmsg(msg,"Saving quotation and product lines…");
+ const companyId=$("qCompany").value;const contactId=$("qContact").value||null;
+ const rows=readQuotationLines();
+ if(!companyId||!rows.length||rows.some(x=>!x.product||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unitPrice)||x.unitPrice<0||!Number.isFinite(x.gstRate)||x.gstRate<0||x.gstRate>100)){
+  btn.disabled=false;setmsg(msg,"Please complete every product, quantity, rate and GST field correctly.","error");return;
+ }
+ const subtotal=rows.reduce((s,x)=>s+x.quantity*x.unitPrice,0);
+ const tax=rows.reduce((s,x)=>s+x.quantity*x.unitPrice*x.gstRate/100,0);
+ const totalQty=rows.reduce((s,x)=>s+x.quantity,0);
+ const weightedGst=subtotal>0?tax/subtotal*100:0;
+ const model=$("qModel").value.trim()||rows.map(x=>x.product.name).join(", ");
+ const datePart=new Date().toISOString().slice(0,10).replaceAll("-","");
+ const randomPart=Math.random().toString(36).slice(2,7).toUpperCase();
+ const user=profile;
+ const header={
+  quotation_number:"MQ-"+datePart+"-"+randomPart,
+  company_id:companyId,contact_id:contactId,created_by:user.id,
+  quotation_date:$("qDate").value,
+  valid_until:$("qValidUntil").value||null,
+  required_delivery_date:$("qDelivery").value||null,
+  customer_email:$("qCustomerEmail").value.trim()||null,
+  customer_phone:$("qCustomerPhone").value.trim()||null,
+  requirement_model:model,
+  notes:$("qNotes").value.trim()||null,
+  proposed_rate:totalQty>0?subtotal/totalQty:0,
+  quantity:totalQty,gst_rate:weightedGst,
+  subtotal:subtotal,tax_total:tax,grand_total:subtotal+tax,status:"draft"
+ };
+ const {data:quote,error:quoteError}=await db.from("quotations").insert(header).select("*").single();
+ if(quoteError){btn.disabled=false;setmsg(msg,quoteError.message,"error");return}
+ const itemRows=rows.map(x=>({
+  quotation_id:quote.id,product_id:x.productId,product_name:x.product.name,
+  description:x.product.description||x.product.sku||null,
+  quantity:x.quantity,unit_price:x.unitPrice,gst_rate:x.gstRate,
+  line_subtotal:x.quantity*x.unitPrice,
+  line_tax:x.quantity*x.unitPrice*x.gstRate/100,
+  line_total:x.quantity*x.unitPrice*(1+x.gstRate/100)
+ }));
+ const {error:itemError}=await db.from("quotation_items").insert(itemRows);
+ if(itemError){
+  await db.from("quotations").delete().eq("id",quote.id);
+  btn.disabled=false;setmsg(msg,"Quotation was rolled back because a product line could not be saved: "+itemError.message,"error");return;
+ }
+ const {error:submitError}=await db.from("quotations").update({status:"pending_approval"}).eq("id",quote.id);
+ btn.disabled=false;
+ if(submitError){setmsg(msg,"Quotation and product lines are saved as Draft, but submission failed: "+submitError.message,"error");quotations();return}
+ setmsg(msg,"Quotation submitted for Admin approval.","ok");quotations();
+}
+async function submitDraftQuotation(id){
+ const {error}=await db.from("quotations").update({status:"pending_approval"}).eq("id",id);
+ if(error){alert(error.message);return}quotations();
+}
+async function reviewQuotation(id){
+ if(profile.role!=="admin"){alert("Only Admin can approve quotations.");return}
+ const [quoteResult,itemsResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").eq("id",id).single(),
+  db.from("quotation_items").select("*").eq("quotation_id",id).order("created_at"),
+  db.from("companies").select("id,name"),
+  db.from("contacts").select("id,full_name")
+ ]);
+ const problem=quoteResult.error||itemsResult.error||companiesResult.error||contactsResult.error;
+ if(problem){alert(problem.message);return}
+ const q=quoteResult.data;const company=(companiesResult.data||[]).find(x=>x.id===q.company_id);const contact=(contactsResult.data||[]).find(x=>x.id===q.contact_id);
+ if(q.status!=="pending_approval"){alert("This quotation is no longer pending approval.");approvals();return}
+ if(!(itemsResult.data||[]).length){alert("This quotation has no product lines and cannot be approved.");return}
+ $("view").innerHTML='<div class="head"><div><h1>Review quotation '+escapeHtml(q.quotation_number||"")+'</h1><div class="muted">'+escapeHtml(company?.name||"")+' · '+escapeHtml(contact?.full_name||"")+'</div></div><button class="secondary" type="button" onclick="approvals()">Back to approvals</button></div><div class="notice">Set the approved unit rate and GST for each product. The customer-facing PDF will use these Admin-approved rates.</div><form id="approvalForm"><div class="tablewrap"><table><thead><tr><th>Product</th><th>Qty</th><th>Proposed rate</th><th>Proposed GST</th><th>Approved rate</th><th>Approved GST</th></tr></thead><tbody>'+(itemsResult.data||[]).map((item,i)=>'<tr><td>'+escapeHtml(item.product_name)+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(item.unit_price)+'</td><td>'+Number(item.gst_rate)+'%</td><td><input type="number" id="approvalRate'+i+'" min="0" step="0.01" value="'+Number(item.unit_price)+'" required></td><td><input type="number" id="approvalGst'+i+'" min="0" max="100" step="0.01" value="'+Number(item.gst_rate)+'" required></td></tr>').join("")+'</tbody></table></div><div class="card" style="margin-top:14px"><div class="field"><label>Admin remarks</label><textarea id="approvalRemarks" rows="3"></textarea></div><div class="actions" style="margin-top:12px"><button class="primary" type="submit">Approve quotation</button><button class="secondary" type="button" onclick="rejectQuotationNow(\''+id+'\')">Reject quotation</button></div><p id="approvalMsg" class="muted"></p></div></form>';
+ $("approvalForm").onsubmit=e=>saveQuotationApproval(e,id,itemsResult.data);
+}
+async function saveQuotationApproval(e,id,items){
+ e.preventDefault();if(profile.role!=="admin"){alert("Only Admin can approve.");return}
+ const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("approvalMsg");btn.disabled=true;setmsg(msg,"Saving Admin-approved product rates…");
+ let subtotal=0,tax=0,totalQty=0,weightedRate=0,weightedGst=0;
+ for(let i=0;i<items.length;i++){
+  const unitPrice=Number($("approvalRate"+i).value),gst=Number($("approvalGst"+i).value),qty=Number(items[i].quantity);
+  if(!Number.isFinite(unitPrice)||unitPrice<0||!Number.isFinite(gst)||gst<0||gst>100){btn.disabled=false;setmsg(msg,"Enter valid approved rates and GST percentages.","error");return}
+  const base=unitPrice*qty,lineTax=base*gst/100;
+  subtotal+=base;tax+=lineTax;totalQty+=qty;
+  const {error}=await db.from("quotation_items").update({approved_unit_price:unitPrice,approved_gst_rate:gst}).eq("id",items[i].id);
+  if(error){btn.disabled=false;setmsg(msg,"Could not save an approved line rate: "+error.message,"error");return}
+ }
+ weightedRate=totalQty>0?subtotal/totalQty:0;weightedGst=subtotal>0?tax/subtotal*100:0;
+ const {error:headerError}=await db.from("quotations").update({
+  status:"approved",approved_rate:weightedRate,approved_by:profile.id,approved_at:new Date().toISOString(),
+  gst_rate:weightedGst,subtotal:subtotal,tax_total:tax,grand_total:subtotal+tax,
+  admin_remarks:$("approvalRemarks").value.trim()||null
+ }).eq("id",id);
+ btn.disabled=false;
+ if(headerError){setmsg(msg,"Rates were saved but header approval failed. Please retry approval: "+headerError.message,"error");return}
+ toast("Quotation approved with product-wise rates and GST.");approvals();
+}
+async function rejectQuotationNow(id){
+ if(profile.role!=="admin"){alert("Only Admin can reject.");return}
+ const remarks=$("approvalRemarks")?.value.trim()||null;
+ const {error}=await db.from("quotations").update({status:"rejected",approved_by:profile.id,approved_at:new Date().toISOString(),admin_remarks:remarks}).eq("id",id);
+ if(error){alert(error.message);return}toast("Quotation rejected.");approvals();
+}
+async function approvals(){
+ if(profile.role!=="admin"){$("view").innerHTML='<div class="notice">Only Admin can review quotations.</div>';return}
+ $("view").innerHTML='<div class="head"><div><h1>Admin approvals</h1><div class="muted">Review proposed rate and GST for every product line</div></div></div><div id="approvalList" class="tablewrap"><div class="empty">Loading pending quotations…</div></div>';
+ const [quotesResult,companiesResult]=await Promise.all([
+  db.from("quotations").select("*").eq("status","pending_approval").order("created_at",{ascending:true}),
+  db.from("companies").select("id,name")
+ ]);
+ if(quotesResult.error||companiesResult.error){$("approvalList").innerHTML='<div class="empty error">'+escapeHtml((quotesResult.error||companiesResult.error).message)+'</div>';return}
+ const companyMap=new Map((companiesResult.data||[]).map(c=>[c.id,c.name]));
+ const rows=quotesResult.data||[];
+ if(!rows.length){$("approvalList").innerHTML='<div class="empty">No quotations are waiting for Admin approval.</div>';return}
+ $("approvalList").innerHTML='<table><thead><tr><th>Quotation</th><th>Company</th><th>Proposed total</th><th>Submitted</th><th>Action</th></tr></thead><tbody>'+rows.map(q=>'<tr><td><b>'+escapeHtml(q.quotation_number||"—")+'</b></td><td>'+escapeHtml(companyMap.get(q.company_id)||"—")+'</td><td>'+quotationMoney(q.grand_total)+'</td><td>'+escapeHtml(q.created_at||"")+'</td><td><button class="primary" type="button" onclick="reviewQuotation(\''+q.id+'\')">Review rates</button></td></tr>').join("")+'</tbody></table>';
+}
+async function previewQuotation(id){
+ const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to preview or save the quotation PDF.");return}
+ const [quoteResult,itemsResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").eq("id",id).single(),
+  db.from("quotation_items").select("*").eq("quotation_id",id).order("created_at"),
+  db.from("companies").select("id,name,address,city,state,email,phone"),
+  db.from("contacts").select("id,full_name,email,phone")
+ ]);
+ const problem=quoteResult.error||itemsResult.error||companiesResult.error||contactsResult.error;
+ if(problem){w.close();alert(problem.message);return}
+ const q=quoteResult.data;const company=(companiesResult.data||[]).find(x=>x.id===q.company_id);const contact=(contactsResult.data||[]).find(x=>x.id===q.contact_id);
+ let subtotal=0,tax=0;
+ const lines=(itemsResult.data||[]).map((item,i)=>{
+  const approved=item.approved_unit_price!==null&&item.approved_unit_price!==undefined;
+  const rate=approved?Number(item.approved_unit_price):Number(item.unit_price);
+  const gst=approved&&item.approved_gst_rate!==null?Number(item.approved_gst_rate):Number(item.gst_rate);
+  const base=Number(item.quantity)*rate;const lineTax=base*gst/100;subtotal+=base;tax+=lineTax;
+  return '<tr><td>'+(i+1)+'</td><td>'+escapeHtml(item.product_name)+(item.description?'<br><small>'+escapeHtml(item.description)+'</small>':'')+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(rate)+'</td><td>'+gst.toFixed(2)+'%</td><td>'+quotationMoney(base)+'</td></tr>';
+ }).join("");
+ const approvedStatus=["approved","sent","order_received"].includes(q.status);
+ const statusMessage=approvedStatus?'ADMIN APPROVED':'DRAFT / PENDING APPROVAL — NOT FOR DISPATCH';
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(q.quotation_number||"MONTERO quotation")+'</title><style>body{font:14px Arial,sans-serif;color:#071b3a;padding:34px;max-width:1000px;margin:auto}h1{letter-spacing:2px;margin:0;color:#071b3a}.tag{color:#b51f2b;letter-spacing:1px}.top{display:flex;justify-content:space-between;border-bottom:3px solid #b51f2b;padding-bottom:16px}.muted{color:#667085;font-size:12px}.status{display:inline-block;padding:7px 10px;background:'+(approvedStatus?'#e6f4ea':'#fff2d8')+';border-radius:5px;font-size:11px;font-weight:bold;margin-top:10px}.details{display:flex;justify-content:space-between;margin:25px 0;gap:25px}.details div{line-height:1.7}table{width:100%;border-collapse:collapse;margin-top:24px}th{background:#071b3a;color:white;text-align:left}td,th{padding:11px;border:1px solid #ddd;font-size:12px}td small{color:#667085}.totals{width:320px;margin:20px 0 0 auto;line-height:2}.grand{font-weight:bold;font-size:18px;border-top:2px solid #b51f2b;padding-top:8px}.notes{margin-top:28px;padding:14px;background:#f7f3e9}.sign{margin-top:55px;text-align:right}.noprint{margin-bottom:18px}@media print{.noprint{display:none}body{padding:0}}</style></head><body><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div><div class="top"><div><h1>MONTERO</h1><div class="tag">The Pocket Jewel</div><div class="muted">Premium Pens · Corporate Gifting Solutions</div></div><div style="text-align:right"><h2>QUOTATION</h2><b>'+escapeHtml(q.quotation_number||"—")+'</b><br><span class="muted">Date: '+escapeHtml(q.quotation_date||"")+'</span><br><span class="muted">Valid until: '+escapeHtml(q.valid_until||"—")+'</span><br><span class="status">'+statusMessage+'</span></div></div><div class="details"><div><b>To,</b><br>'+escapeHtml(company?.name||"—")+'<br>Kind Attention: '+escapeHtml(contact?.full_name||"—")+'<br>'+escapeHtml(q.customer_email||contact?.email||"")+'<br>'+escapeHtml(q.customer_phone||contact?.phone||"")+'</div><div><b>Delivery:</b> '+escapeHtml(q.required_delivery_date||"As mutually agreed")+'<br><b>Quotation no.:</b> '+escapeHtml(q.quotation_number||"—")+'<br><b>Status:</b> '+escapeHtml(quotationStatusLabel(q.status))+'</div></div><table><thead><tr><th>Sr.</th><th>Model / Description</th><th>Qty</th><th>Rate (₹)</th><th>GST</th><th>Amount (₹)</th></tr></thead><tbody>'+lines+'</tbody></table><div class="totals">Subtotal: '+quotationMoney(subtotal)+'<br>GST total: '+quotationMoney(tax)+'<div class="grand">Grand Total: '+quotationMoney(subtotal+tax)+'</div></div><div class="notes"><b>Remarks / Terms</b><br>'+escapeHtml(q.notes||"As per mutually agreed terms.")+(q.admin_remarks?'<br><br><b>Admin remarks:</b> '+escapeHtml(q.admin_remarks):"")+'</div><div class="sign"><b>For MONTERO LIFESTYLE</b><br><br><br>Authorised Signatory</div></body></html>';
+ w.document.open();w.document.write(html);w.document.close();
+}
+async function prepareQuotationEmail(id){
+ const {data:q,error}=await db.from("quotations").select("*").eq("id",id).single();
+ if(error){alert(error.message);return}
+ if(q.status!=="approved"){alert("Admin approval is required before preparing the customer email.");return}
+ let email=q.customer_email||"";
+ if(!email&&q.contact_id){const {data}=await db.from("contacts").select("email").eq("id",q.contact_id).maybeSingle();email=data?.email||""}
+ if(!email){alert("Customer email is missing. Update the Contact record or quotation before sending.");return}
+ const subject=encodeURIComponent("MONTERO Quotation "+q.quotation_number);
+ const body=encodeURIComponent("Dear Customer,\n\nPlease find the approved MONTERO quotation "+q.quotation_number+" attached as a PDF.\nGrand Total: "+quotationMoney(q.grand_total)+"\n\nRegards,\nMONTERO LIFESTYLE\nThe Pocket Jewel");
+ window.location.href="mailto:"+encodeURIComponent(email)+"?subject="+subject+"&body="+body;
+}
+async function markQuotationSent(id){
+ if(profile.role!=="admin"){alert("Only Admin can mark a quotation as sent.");return}
+ if(!confirm("Have you sent the approved quotation to the customer and attached the PDF?"))return;
+ const {error}=await db.from("quotations").update({status:"sent",sent_at:new Date().toISOString(),sent_via:"Email (manually sent)"}).eq("id",id);
+ if(error){alert(error.message);return}toast("Quotation marked as sent.");quotations();
+}
+function function_placeholder_to_force_token(){}
+
 $("loginBtn").onclick=login;$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});$("forgotPasswordLink").onclick=e=>{e.preventDefault();requestPasswordReset()};$("saveNewPassword").onclick=saveNewPassword;db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY")showPasswordReset()});$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};db.auth.getSession().then(({data})=>{if(data.session){if(location.hash.includes("type=recovery"))showPasswordReset();else boot(data.session.user)}});if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script></body></html>
