@@ -125,3 +125,30 @@ Last updated: 2026-12-06
 - Marketing visit list explicitly filters by the signed-in profile's `staff_id`; the Supabase RLS policy remains the actual security boundary.
 - New Visit date/time now defaults to the user's current local date and time, while remaining editable.
 - This is still a branch/PR change, not a Production deployment. It has not yet been runtime-tested with a Marketing login. The employee-management Edge Function is still not deployed and needs the project owner's Supabase secret configuration; no secrets were requested or committed.
+
+
+## Release verification checkpoint — 2026-12-10
+This section supersedes earlier status notes above where they describe the Employee Management function as not deployed.
+
+### Verified live backend changes
+- Supabase project `Montero` (`nmgtndssfopzekgthslm`) is active and healthy.
+- Auth Site URL is set to `https://montero-pharma-crm.pages.dev`; the owner added the Production redirect URL.
+- Live migration `secure_division_staff_insert_policy` enforces active-user status and `created_by = auth.uid()` for Marketing Division inserts.
+- Live migration `crm_security_hardening` adds a database trigger preventing non-admin users from setting quotation approval/dispatch metadata; it also removes anonymous access to privileged helper routines and adds missing foreign-key indexes.
+- Live migration `move_rls_helpers_to_private_schema` moves SECURITY DEFINER RLS helpers from the exposed `public` schema to `private`; RLS policy references continue to use them.
+- Supabase Edge Function `employee-management` is Active at Version 6 with JWT verification enabled. Invitation redirects prefer a validated HTTPS origin belonging to this exact Cloudflare Pages project, then fall back to SITE_URL / Production.
+- SQL simulation tests passed inside rolled-back transactions: Marketing can create/update its own draft but cannot forge approval metadata; Admin can perform approval and sent-state transitions. No test rows were retained.
+- Supabase Security Advisor no longer reports anonymous-accessible SECURITY DEFINER functions or authenticated access to those functions in the exposed public schema. Remaining warnings include leaked-password protection being disabled and multiple permissive RLS policies flagged for performance.
+
+### Current frontend / deployment state
+- Latest feature branch: `feature/quick-add-company-division`; Draft PR #1 remains unmerged.
+- Cloudflare Pages Production remains on `main`; no production deployment was triggered by this checkpoint.
+- The last verified Preview deployment before the newest backend commits was a successful Cloudflare build with the Forgot Password / Set Password UI. A new branch build must be checked after the latest commit before relying on its URL.
+- The owner must add a Supabase Auth Redirect URL wildcard for Cloudflare Pages previews (recommended: `https://*.montero-pharma-crm.pages.dev/**`) before password reset/invitation links from preview hosts can be reliably tested. Keep Site URL on the exact Production URL.
+
+### Still not production-ready — do not issue quotations or enter live customer data yet
+- Admin and Marketing browser login tests and the real Nilesh password-recovery email round-trip are not yet complete.
+- Quotation and Admin Approval screens are still placeholders; PDF generation, product-wise quotation items/GST flow, approval UI and email dispatch are not implemented. Database safeguards are in place, but the quotation workflow is not complete.
+- Product image upload/storage and a Packing master/dropdown are not implemented. Product writes are currently Admin-only at the database layer, although Marketing can view Products.
+- Visit sample/file upload and full daily/company-wise reporting/export flows still need implementation and testing.
+- No "zero errors" or production certification claim should be made until role-based browser smoke tests and the remaining feature scope are completed.
