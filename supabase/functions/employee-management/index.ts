@@ -78,10 +78,14 @@ Deno.serve(async (req) => {
     let trustedOrigin = "";
     try {
       const parsedOrigin = new URL(requestOrigin);
+      const hostname = parsedOrigin.hostname.toLowerCase();
+      const labels = hostname.split(".");
       const isProjectPagesHost =
         parsedOrigin.protocol === "https:" &&
-        (parsedOrigin.hostname === "montero-pharma-crm.pages.dev" ||
-          /^[a-z0-9-]+\\.montero-pharma-crm\\.pages\\.dev$/i.test(parsedOrigin.hostname));
+        (hostname === "montero-pharma-crm.pages.dev" ||
+          (labels.length === 4 &&
+            /^[a-z0-9-]+$/i.test(labels[0]) &&
+            labels.slice(1).join(".") === "montero-pharma-crm.pages.dev"));
       if (isProjectPagesHost) trustedOrigin = parsedOrigin.origin;
     } catch {
       // Invalid or absent Origin: fall back to the configured production URL.
