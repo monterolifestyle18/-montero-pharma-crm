@@ -363,24 +363,22 @@ async function reviewQuotation(id){
 async function saveQuotationApproval(e,id,items){
  e.preventDefault();if(profile.role!=="admin"){alert("Only Admin can approve.");return}
  const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("approvalMsg");btn.disabled=true;setmsg(msg,"Saving Admin-approved product rates…");
- let subtotal=0,tax=0,totalQty=0,weightedRate=0,weightedGst=0;
+ const approvedItems=[];
  for(let i=0;i<items.length;i++){
-  const unitPrice=Number($("approvalRate"+i).value),gst=Number($("approvalGst"+i).value),qty=Number(items[i].quantity);
-  if(!Number.isFinite(unitPrice)||unitPrice<0||!Number.isFinite(gst)||gst<0||gst>100){btn.disabled=false;setmsg(msg,"Enter valid approved rates and GST percentages.","error");return}
-  const base=unitPrice*qty,lineTax=base*gst/100;
-  subtotal+=base;tax+=lineTax;totalQty+=qty;
-  const {error}=await db.from("quotation_items").update({approved_unit_price:unitPrice,approved_gst_rate:gst}).eq("id",items[i].id);
-  if(error){btn.disabled=false;setmsg(msg,"Could not save an approved line rate: "+error.message,"error");return}
+  const unitPrice=Number($("approvalRate"+i).value),gst=Number($("approvalGst"+i).value);
+  if(!Number.isFinite(unitPrice)||unitPrice<0||!Number.isFinite(gst)||gst<0||gst>100){
+   btn.disabled=false;setmsg(msg,"Enter valid approved rates and GST percentages.","error");return;
+  }
+  approvedItems.push({id:items[i].id,approved_unit_price:unitPrice,approved_gst_rate:gst});
  }
- weightedRate=totalQty>0?subtotal/totalQty:0;weightedGst=subtotal>0?tax/subtotal*100:0;
- const {error:headerError}=await db.from("quotations").update({
-  status:"approved",approved_rate:weightedRate,approved_by:profile.id,approved_at:new Date().toISOString(),
-  gst_rate:weightedGst,subtotal:subtotal,tax_total:tax,grand_total:subtotal+tax,
-  admin_remarks:$("approvalRemarks").value.trim()||null
- }).eq("id",id);
+ const {data,error}=await db.rpc("approve_quotation",{
+  p_quote_id:id,
+  p_items:approvedItems,
+  p_remarks:$("approvalRemarks").value.trim()||null
+ });
  btn.disabled=false;
- if(headerError){setmsg(msg,"Rates were saved but header approval failed. Please retry approval: "+headerError.message,"error");return}
- toast("Quotation approved with product-wise rates and GST.");approvals();
+ if(error){setmsg(msg,"Approval was not saved. No partial line approval was committed: "+error.message,"error");return}
+ toast("Quotation approved atomically with product-wise rates and GST.");approvals();
 }
 async function rejectQuotationNow(id){
  if(profile.role!=="admin"){alert("Only Admin can reject.");return}
