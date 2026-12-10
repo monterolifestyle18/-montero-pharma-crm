@@ -182,3 +182,39 @@ This section supersedes earlier status notes above where they describe the Emplo
 - Real Nilesh password-recovery email round-trip and signed-in Admin/Marketing end-to-end tests are not yet complete.
 - Product image upload/storage, Packing master/dropdown, visit sample image uploads, full daily/company-wise report exports, and automatic email delivery are still not implemented. Email preparation uses the user's mail client; the PDF must be attached manually.
 - Do not mark the application production-certified until the outstanding setup and signed-in role tests pass. Do not enter live customer data or dispatch quotations until that validation is complete.
+
+
+## Release checkpoint — 2026-12-10 (latest implementation)
+This section supersedes older notes above wherever a feature was later implemented.
+
+### New implementation now in the feature branch
+- Multi-product quotation creation with per-line quantity, proposed price, and GST; draft header and quotation items save to Supabase before submission for Admin approval.
+- Admin Approvals screen lets Admin approve/reject a quote and set approved price/GST for every line. Approval is processed through the SECURITY INVOKER `approve_quotation` RPC, which locks the pending quote, checks every line and duplicate IDs, updates item prices and header totals in one database transaction.
+- Approved quotation preview uses Montero branding, product lines, packing, GST totals, terms and authorised signatory. Browser Print / Save PDF is available. Email is prepared through the user's mail client; the user must attach the PDF and send it. Admin can then mark the quotation Sent. No automatic email delivery is claimed.
+- Added Packing master with active dropdown and quick-add from each quotation line; Marketing can add new packing names, while only Admin can edit/delete the master.
+- Marketing can submit products with proposed base price/GST, description and one image; product remains inactive and pending until Admin approves. Admin can create and edit official products and approve/reject Marketing submissions.
+- Product images use the existing private `visit-samples` Storage bucket in separate object paths. Only the owner/Admin can view pending images; after product approval, active staff can view the product image. No public bucket was created.
+- New Visit supports up to five JPG/PNG/WebP sample photos (5 MB each) in private Storage, linked to the visit by `visit_samples` rows. Photos are opened with short-lived signed URLs.
+- Added cloud-backed Reports with date/company filters, company-wise visit/contacts/quotation summary and Visit CSV export. Marketing reads only its own visits/quotations according to RLS; Admin reads team-wide data.
+- Marketing Edit controls are limited to records the signed-in user owns. PWA service-worker cache is now `montero-crm-v5`.
+
+### Live database / security checks
+- Supabase project `Montero` remains ACTIVE_HEALTHY. Employee Management Edge Function Version 6 is Active with JWT verification enabled.
+- Security migrations cover quotation approval metadata, private RLS helpers, consolidated role policies, Packing, Marketing product submission, private product image policy and quotation line approval metadata.
+- `quotations.sent_via` column is now present for the Admin Mark Sent action.
+- Rolled-back SQL tests passed for Marketing Division ownership; Marketing quotation draft editing but not approval metadata; Admin product-wise quotation approval with two different rates/GST; correct totals (₹484.80 in the test case); Mark Sent with `sent_via`; duplicate item IDs rejected; Marketing product image pointer attach allowed only once on own pending product; Marketing cannot activate/approve products. All test data was rolled back.
+- JavaScript syntax parsing passes for the latest inline application script and service worker.
+- Supabase Advisor currently reports one remaining Warning: Leaked Password Protection Disabled. Other exposed SECURITY DEFINER, overlapping permissive policy and missing FK-index warnings are clear.
+
+### Latest repository / rollout
+- Feature branch head: `195c9b0d006d0757bcfbf1768c8f2cd90f219eef`. Branch is 45 commits ahead of `main`, 0 behind. Draft PR #1 is mergeable but unmerged.
+- Production remains on `main`; no Cloudflare Production deploy has been triggered by this work.
+- Latest Preview for the prior head was successful; Cloudflare must finish the auto-preview build for the current branch head before using its URL.
+
+### Still required before declaring production-ready
+- Add Supabase Auth Redirect URL pattern `https://*.montero-pharma-crm.pages.dev/**` (the exact Production URL is already allowed), and enable leaked-password protection in Supabase Auth settings. These are dashboard Auth settings not exposed by the connected Supabase database/function actions.
+- Test an actual Nilesh password recovery email round-trip and separately sign in as Admin and Marketing in the current Preview. These identity/browser tests have not yet been completed.
+- Confirm UI end-to-end for Company/Division add, PMT filtering, visit form/photo upload, report CSV, multi-product quote creation, Admin approval/rejection, preview/print and Mark Sent.
+- Email sending is manual via the user's mail app; PDF attachment is manual. No integrated mail provider is configured.
+- Product images are stored in the private existing `visit-samples` bucket, not a dedicated product-images bucket; object access is role/owner scoped.
+- No zero-error or production certification claim is warranted until the signed-in browser tests and remaining dashboard Auth settings are completed. Keep Production untouched until then.
