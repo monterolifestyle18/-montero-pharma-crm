@@ -160,3 +160,9 @@ This section supersedes earlier status notes above where they describe the Emplo
 - Supabase Advisor's only remaining Warning is Leaked Password Protection Disabled; it requires the Auth security setting to be enabled in the Supabase Dashboard.
 - The Marketing Products view is now read-only with a clear notice because the current products RLS policy intentionally allows writes only to Admin. This prevents a misleading form/save error until the Marketing product-request + image workflow is implemented.
 - Cloudflare preview smoke test for commit `4745f16` passed the login-page rendering and empty-email reset validation checks with no browser console/page errors. This was a UI smoke test only, not a real password-reset or signed-in workflow test.
+
+
+### UI permission polish — 2026-12-10
+- Marketing Edit actions are now shown only for records owned by the signed-in Marketing profile (visits match `staff_id`; companies/contacts match `created_by`; quotations match own draft records). This mirrors the live RLS ownership rules and avoids presenting unavailable edit actions.
+- PWA service-worker cache advanced to `montero-crm-v4` so devices refresh the newest branch UI.
+- Latest branch inline JavaScript and service-worker JavaScript passed syntax parsing. This is a syntax check, not a substitute for signed-in browser tests.
