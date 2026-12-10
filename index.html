@@ -194,6 +194,7 @@ function localDateTimeValue(){const now=new Date();now.setMinutes(now.getMinutes
 function visits(){formPage("Daily Visits",[{name:"company_id",label:"Select company",select:"companies"},{name:"contact_id",label:"Select contact",select:"contacts"},{name:"visit_at",label:"Visit date and time",type:"datetime-local",value:localDateTimeValue(),required:true},{name:"purpose",label:"Visit type / purpose"},{name:"discussion_notes",label:"Discussion notes",area:true},{name:"outcome",label:"Visit outcome"},{name:"next_follow_up_at",label:"Next follow-up",type:"datetime-local"},{name:"customer_email",label:"Customer email"},{name:"customer_phone",label:"Customer phone"},{name:"requirement_model",label:"Required model"},{name:"proposed_rate",label:"Proposed rate (₹)",type:"number"},{name:"quantity",label:"Quantity",type:"number",value:"1"},{name:"required_delivery_date",label:"Required delivery date",type:"date"},{name:"visit_remarks",label:"Visit remarks",area:true}],"visits")}
 let quotationProductCache=[];
 let quotationContactCache=[];
+let quotationPackingCache=[];
 let quotationLineCounter=0;
 function quotationMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function quotationStatusLabel(status){return String(status||"draft").replaceAll("_"," ")}
@@ -229,15 +230,17 @@ async function loadQuotations(){
  el.innerHTML='<table><thead><tr><th>Quotation No. / Date</th><th>Customer</th><th>Products</th><th>Proposed total</th><th>Status</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table>';
 }
 async function createQuotationForm(){
- const [companiesResult,contactsResult,productsResult]=await Promise.all([
+ const [companiesResult,contactsResult,productsResult,packingsResult]=await Promise.all([
   db.from("companies").select("id,name").order("name"),
   db.from("contacts").select("id,full_name,company_id,email,phone").order("full_name"),
-  db.from("products").select("id,name,sku,description,base_price,gst_rate,is_active").eq("is_active",true).order("name")
+  db.from("products").select("id,name,sku,description,base_price,gst_rate,is_active").eq("is_active",true).order("name"),
+  db.from("packings").select("id,name").eq("is_active",true).order("name")
  ]);
- const problem=companiesResult.error||contactsResult.error||productsResult.error;
+ const problem=companiesResult.error||contactsResult.error||productsResult.error||packingsResult.error;
  if(problem){alert("Unable to load quotation masters: "+problem.message);return}
  quotationProductCache=productsResult.data||[];
  quotationContactCache=contactsResult.data||[];
+ quotationPackingCache=packingsResult.data||[];
  if(!(companiesResult.data||[]).length){alert("Please add a Company before creating a quotation.");return}
  if(!quotationProductCache.length){alert("Please ask Admin to add at least one active product before creating a quotation.");return}
  quotationLineCounter=0;
@@ -262,14 +265,38 @@ function fillQuotationContact(){
 function quotationProductOptions(){
  return '<option value="">Select product</option>'+quotationProductCache.map(p=>'<option value="'+p.id+'" data-price="'+Number(p.base_price||0)+'" data-gst="'+Number(p.gst_rate||0)+'">'+escapeHtml(p.name)+(p.sku?' · '+escapeHtml(p.sku):'')+'</option>').join("");
 }
+function quotationPackingOptions(){
+ return '<option value="">Select packing</option>'+quotationPackingCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join("");
+}
+async function quickAddQuotationPacking(button){
+ const row=button.closest(".quote-line");
+ const entered=prompt("Enter new packing name:");
+ if(!entered||!entered.trim())return;
+ const name=entered.trim().replace(/\s+/g," ");
+ const existing=quotationPackingCache.find(p=>p.name.toLowerCase()===name.toLowerCase());
+ if(existing){row.querySelector(".quote-packing").value=existing.id;return}
+ button.disabled=true;
+ const {data,error}=await db.from("packings").insert({name:name,created_by:profile.id}).select("id,name").single();
+ button.disabled=false;
+ if(error){alert("Packing could not be added: "+error.message);return}
+ quotationPackingCache.push(data);
+ quotationPackingCache.sort((a,b)=>a.name.localeCompare(b.name));
+ document.querySelectorAll(".quote-packing").forEach(select=>{
+  const current=select.value;
+  select.innerHTML=quotationPackingOptions();
+  select.value=current;
+ });
+ row.querySelector(".quote-packing").value=data.id;
+}
 function addQuotationLine(){
  const wrap=$("quoteLines");if(!wrap)return;
- const row=document.createElement("div");row.className="card quote-line";row.style.marginBottom="10px";row.innerHTML='<div class="formgrid"><div class="field"><label>Product *</label><select class="quote-product" required>'+quotationProductOptions()+'</select></div><div class="field"><label>Quantity *</label><input class="quote-qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>Proposed unit rate (₹) *</label><input class="quote-rate" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>GST (%) *</label><input class="quote-gst" type="number" min="0" max="100" step="0.01" value="0" required></div></div><div class="actions" style="justify-content:space-between;margin-top:8px"><span class="muted quote-line-total">Line total: ₹0.00</span><button class="secondary quote-remove" type="button">Remove line</button></div>';
+ const row=document.createElement("div");row.className="card quote-line";row.style.marginBottom="10px";row.innerHTML='<div class="formgrid"><div class="field"><label>Product *</label><select class="quote-product" required>'+quotationProductOptions()+'</select></div><div class="field"><label>Packing</label><div class="select-with-add"><select class="quote-packing">'+quotationPackingOptions()+'</select><button class="secondary quote-add-packing" type="button">+ Add</button></div></div><div class="field"><label>Quantity *</label><input class="quote-qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>Proposed unit rate (₹) *</label><input class="quote-rate" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>GST (%) *</label><input class="quote-gst" type="number" min="0" max="100" step="0.01" value="0" required></div></div><div class="actions" style="justify-content:space-between;margin-top:8px"><span class="muted quote-line-total">Line total: ₹0.00</span><button class="secondary quote-remove" type="button">Remove line</button></div>';
  wrap.appendChild(row);
  const product=row.querySelector(".quote-product");const rate=row.querySelector(".quote-rate");const gst=row.querySelector(".quote-gst");const qty=row.querySelector(".quote-qty");
  product.addEventListener("change",()=>{const o=product.selectedOptions[0];rate.value=o?.dataset.price||0;gst.value=o?.dataset.gst||0;updateQuotationTotals()});
  [rate,gst,qty].forEach(el=>el.addEventListener("input",updateQuotationTotals));
  row.querySelector(".quote-remove").onclick=()=>{if(wrap.children.length<=1){alert("At least one product line is required.");return}row.remove();updateQuotationTotals()};
+ row.querySelector(".quote-add-packing").onclick=function(){quickAddQuotationPacking(this)};
  const first=product.selectedOptions[0];if(first?.value){rate.value=first.dataset.price||0;gst.value=first.dataset.gst||0}
  updateQuotationTotals();
 }
@@ -280,7 +307,8 @@ function readQuotationLines(){
   const quantity=Number(row.querySelector(".quote-qty").value);
   const unitPrice=Number(row.querySelector(".quote-rate").value);
   const gstRate=Number(row.querySelector(".quote-gst").value);
-  return {product,productId,quantity,unitPrice,gstRate};
+  const packingId=row.querySelector(".quote-packing")?.value||null;const packing=quotationPackingCache.find(p=>p.id===packingId)||null;
+  return {product,productId,quantity,unitPrice,gstRate,packing};
  });
 }
 function updateQuotationTotals(){
@@ -325,6 +353,7 @@ async function saveQuotation(e){
  const itemRows=rows.map(x=>({
   quotation_id:quote.id,product_id:x.productId,product_name:x.product.name,
   description:x.product.description||x.product.sku||null,
+  packing_id:x.packing?.id||null,packing_name:x.packing?.name||null,
   quantity:x.quantity,unit_price:x.unitPrice,gst_rate:x.gstRate,
   line_subtotal:x.quantity*x.unitPrice,
   line_tax:x.quantity*x.unitPrice*x.gstRate/100,
@@ -416,7 +445,7 @@ async function previewQuotation(id){
   const rate=approved?Number(item.approved_unit_price):Number(item.unit_price);
   const gst=approved&&item.approved_gst_rate!==null?Number(item.approved_gst_rate):Number(item.gst_rate);
   const base=Number(item.quantity)*rate;const lineTax=base*gst/100;subtotal+=base;tax+=lineTax;
-  return '<tr><td>'+(i+1)+'</td><td>'+escapeHtml(item.product_name)+(item.description?'<br><small>'+escapeHtml(item.description)+'</small>':'')+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(rate)+'</td><td>'+gst.toFixed(2)+'%</td><td>'+quotationMoney(base)+'</td></tr>';
+  return '<tr><td>'+(i+1)+'</td><td>'+escapeHtml(item.product_name)+(item.description?'<br><small>'+escapeHtml(item.description)+'</small>':'')+(item.packing_name?'<br><small>Packing: '+escapeHtml(item.packing_name)+'</small>':'')+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(rate)+'</td><td>'+gst.toFixed(2)+'%</td><td>'+quotationMoney(base)+'</td></tr>';
  }).join("");
  const approvedStatus=["approved","sent","order_received"].includes(q.status);
  const statusMessage=approvedStatus?'ADMIN APPROVED':'DRAFT / PENDING APPROVAL — NOT FOR DISPATCH';
