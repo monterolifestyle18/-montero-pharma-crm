@@ -152,3 +152,11 @@ This section supersedes earlier status notes above where they describe the Emplo
 - Product image upload/storage and a Packing master/dropdown are not implemented. Product writes are currently Admin-only at the database layer, although Marketing can view Products.
 - Visit sample/file upload and full daily/company-wise reporting/export flows still need implementation and testing.
 - No "zero errors" or production certification claim should be made until role-based browser smoke tests and the remaining feature scope are completed.
+
+
+### Additional policy and UI checks — 2026-12-10
+- Live migration `consolidate_permissive_rls_policies` replaced overlapping Admin `FOR ALL` policies with explicit role policies while preserving the intended access matrix. Supabase Advisor now reports no multiple-permissive-policy warnings.
+- Rolled-back SQL test confirms Marketing can insert/read its own Division, but cannot update or delete it.
+- Supabase Advisor's only remaining Warning is Leaked Password Protection Disabled; it requires the Auth security setting to be enabled in the Supabase Dashboard.
+- The Marketing Products view is now read-only with a clear notice because the current products RLS policy intentionally allows writes only to Admin. This prevents a misleading form/save error until the Marketing product-request + image workflow is implemented.
+- Cloudflare preview smoke test for commit `4745f16` passed the login-page rendering and empty-email reset validation checks with no browser console/page errors. This was a UI smoke test only, not a real password-reset or signed-in workflow test.
