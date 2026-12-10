@@ -189,6 +189,7 @@ const showActions=canEdit||hasProductImages||hasProductReview;
 const actions=showActions?'<th>Action</th>':"";
 el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(showActions?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&r.image_path?' <button class="secondary" data-view-product-image="'+r.id+'">View image</button>':"")+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+(t==="visits"&&rowCanEdit(r)?' <button class="secondary" data-view-samples="'+r.id+'">Photos</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
 el.querySelectorAll("[data-view-product-image]").forEach(b=>b.onclick=()=>viewProductImage(b.dataset.viewProductImage));
+el.querySelectorAll("[data-view-samples]").forEach(b=>b.onclick=()=>viewVisitSamples(b.dataset.viewSamples));
 if(!canEdit&&!hasProductImages&&!hasProductReview)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
