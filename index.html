@@ -125,9 +125,12 @@ const sourceTable=t==="_divisions"?"divisions":t;let request=sourceTable==="cont
 if(error){el.innerHTML='<div class="empty error">Unable to load '+t+': '+error.message+'</div>';return}
 if(!data?.length){el.innerHTML='<div class="empty">No records yet.</div>';return}
 const cols=Object.keys(data[0]).filter(k=>!["id","created_by","updated_at","division_id","divisions"].includes(k)).slice(0,6);if(t==="contacts")cols.push("division_name");
-const canEdit=profile.role==="admin"||["companies","contacts","visits","quotations"].includes(t);
+const rowCanEdit=r=>profile.role==="admin"||
+ (t==="visits"?r.staff_id===profile.id:
+  (["companies","contacts","quotations"].includes(t)&&r.created_by===profile.id&&(t!=="quotations"||r.status==="draft")));
+const canEdit=data.some(rowCanEdit);
 const actions=canEdit?'<th>Action</th>':"";
-el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td><button class="secondary" data-edit-row="'+r.id+'">Edit</button></td>':"")+'</tr>').join("")+'</tbody></table>';
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+'</td>':"")+'</tr>').join("")+'</tbody></table>';
 if(!canEdit)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
