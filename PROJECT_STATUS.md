@@ -166,3 +166,19 @@ This section supersedes earlier status notes above where they describe the Emplo
 - Marketing Edit actions are now shown only for records owned by the signed-in Marketing profile (visits match `staff_id`; companies/contacts match `created_by`; quotations match own draft records). This mirrors the live RLS ownership rules and avoids presenting unavailable edit actions.
 - PWA service-worker cache advanced to `montero-crm-v4` so devices refresh the newest branch UI.
 - Latest branch inline JavaScript and service-worker JavaScript passed syntax parsing. This is a syntax check, not a substitute for signed-in browser tests.
+
+
+### Multi-product quotations — implementation added 2026-12-10
+- The authenticated CRM quotation module now supports creating a quotation with multiple product lines, quantity, proposed unit rate and product-wise GST; it saves draft header + line items, then submits the quote to Admin approval.
+- Admin Approvals now lists pending quotations, lets Admin set approved rate and GST per item line, and rejects or approves the entire quotation.
+- Product-line approved rates are stored separately in `quotation_items.approved_unit_price` and `approved_gst_rate`; Marketing cannot set or alter them.
+- New `public.approve_quotation(...)` RPC is SECURITY INVOKER, Admin-only via the private RLS helper, validates every line, updates item rates and parent totals in one transaction, and rolls back the whole approval if any item fails.
+- Approved quotations can be previewed in a Montero-branded print layout and saved as PDF using the browser's Print dialog. An Admin can prepare a `mailto:` message and separately mark the quote sent after manually sending it and attaching the PDF. This does not send email automatically.
+- Rolled-back SQL tests passed for Admin approval of two item lines (different rates/GST) and for Marketing being blocked from setting approved line rates or calling the Admin approval RPC.
+- JavaScript syntax parsing passed after the UI changes. Real browser testing with signed-in Admin and Marketing accounts remains outstanding.
+
+### Remaining limitations
+- Supabase Auth preview redirect wildcard and leaked-password protection dashboard setting are still outstanding; Site URL and exact Production redirect are already set.
+- Real Nilesh password-recovery email round-trip and signed-in Admin/Marketing end-to-end tests are not yet complete.
+- Product image upload/storage, Packing master/dropdown, visit sample image uploads, full daily/company-wise report exports, and automatic email delivery are still not implemented. Email preparation uses the user's mail client; the PDF must be attached manually.
+- Do not mark the application production-certified until the outstanding setup and signed-in role tests pass. Do not enter live customer data or dispatch quotations until that validation is complete.
