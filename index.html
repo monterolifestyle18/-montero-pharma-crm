@@ -183,9 +183,13 @@ const rowCanEdit=r=>profile.role==="admin"||
  (t==="visits"?r.staff_id===profile.id:
   (["companies","contacts","quotations"].includes(t)&&r.created_by===profile.id&&(t!=="quotations"||r.status==="draft")));
 const canEdit=data.some(rowCanEdit);
-const actions=canEdit?'<th>Action</th>':"";
-el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+(t==="visits"&&rowCanEdit(r)?' <button class="secondary" data-view-samples="'+r.id+'">Photos</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
-if(!canEdit)return;
+const hasProductImages=t==="products"&&data.some(r=>!!r.image_path);
+const hasProductReview=t==="products"&&profile.role==="admin"&&data.some(r=>r.approval_status==="pending");
+const showActions=canEdit||hasProductImages||hasProductReview;
+const actions=showActions?'<th>Action</th>':"";
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(showActions?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&r.image_path?' <button class="secondary" data-view-product-image="'+r.id+'">View image</button>':"")+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+(t==="visits"&&rowCanEdit(r)?' <button class="secondary" data-view-samples="'+r.id+'">Photos</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
+el.querySelectorAll("[data-view-product-image]").forEach(b=>b.onclick=()=>viewProductImage(b.dataset.viewProductImage));
+if(!canEdit&&!hasProductImages&&!hasProductReview)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
 contacts:["full_name","designation","division_id","specialty","phone","email","notes"],
@@ -218,6 +222,15 @@ const {error:updateError}=await db.from(sourceTable).update(patch).eq("id",row.i
 if(updateError)alert("Update failed: "+updateError.message);else{alert("Record updated successfully.");load(t)}
 });
 }
+async function viewProductImage(productId){
+ const {data:product,error}=await db.from("products").select("image_path,image_alt,name").eq("id",productId).single();
+ if(error){alert(error.message);return}
+ if(!product.image_path){alert("No image attached to this product.");return}
+ const {data:signed,error:signedError}=await db.storage.from("visit-samples").createSignedUrl(product.image_path,300);
+ if(signedError){alert("Could not open product image: "+signedError.message);return}
+ $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)closeProductImage()"><div class="modal" style="width:min(800px,96vw)"><div class="actions" style="justify-content:space-between"><h2>'+escapeHtml(product.name)+'</h2><button class="secondary" type="button" onclick="closeProductImage()">Close</button></div><img src="'+signed.signedUrl+'" alt="'+escapeHtml(product.image_alt||product.name)+'" style="width:100%;height:auto;border-radius:8px"></div></div>';
+}
+function closeProductImage(){$("modalroot").innerHTML=""}
 function closeVisitSamples(){$("modalroot").innerHTML=""}
 async function viewVisitSamples(visitId){
  const {data,error}=await db.from("visit_samples").select("file_path,caption,created_at").eq("visit_id",visitId).order("created_at");
