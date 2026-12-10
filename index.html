@@ -21,7 +21,7 @@
 <div id="login" class="login"><div class="panel"><div class="brand"><svg class="montero-mark" viewBox="0 0 86 72" aria-label="MONTERO diamond logo" role="img"><polygon points="29,0 43,22 29,44 15,22" fill="#101010"/><polygon points="57,0 71,22 57,44 43,22" fill="#101010"/><polygon points="15,27 29,49 15,71 1,49" fill="#d7192d"/><polygon points="43,27 57,49 43,71 29,49" fill="#d7192d"/><polygon points="71,27 85,49 71,71 57,49" fill="#d7192d"/></svg><span class="wordmark">MONTERO</span><span class="tagline">The Pocket Jewel</span></div><div class="sub">PHARMA CRM · The Pocket Jewel</div><h2>Sign in</h2><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Work email"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div><button class="primary" style="width:100%" id="loginBtn">Sign in securely</button><p id="loginMsg" class="muted"></p><p class="muted"><a href="#" id="forgotPasswordLink">Forgot password / Set password?</a></p><div id="passwordResetPanel" class="card hidden" style="margin-top:14px"><h3 style="margin-top:0">Set a new password</h3><p class="muted">Enter a new password after opening the secure email link.</p><div class="field"><label>New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter password"></div><button class="primary" id="saveNewPassword" type="button">Save new password</button><p id="passwordResetMsg" class="muted"></p></div><p class="muted">Staff accounts are created by your administrator. Public sign-up is disabled.</p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div><div class="brand"><span class="wordmark">MONTERO</span></div><small>PHARMA CRM</small></div><nav class="nav" id="nav"></nav><div class="muted">The Pocket Jewel</div></aside><main class="main"><header class="top"><strong id="pageTitle">Dashboard</strong><span id="userLabel"></span><button class="secondary" id="logoutBtn">Sign out</button></header><section class="wrap" id="view"></section></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const db=window.supabase.createClient("https://nmgtndssfopzekgthslm.supabase.co","sb_publishable_Xe8_yHFzoGvstyVDQO5laQ_BoM4_Z5q");
+const db=window.supabase.createClient("https://nmgtndssfopzekgthslm.supabase.co","sb_publishable_Xe8_yHFzoGvstyVDQO5laQ_BoM4_Z5q",{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 const pages=[["dashboard","Dashboard"],["companies","Companies"],["contacts","Doctors / Contacts"],["products","Products"],["visits","Daily Visits"],["reports","Reports"],["quotations","Quotations"],["approvals","Approvals"],["divisions","Divisions"],["employees","Employee Management"]];
 let profile=null,active="dashboard";const $=id=>document.getElementById(id);
 function setmsg(el,s,cls="muted"){el.textContent=s;el.className=cls}
@@ -635,5 +635,34 @@ async function markQuotationSent(id){
 }
 function function_placeholder_to_force_token(){}
 
-$("loginBtn").onclick=login;$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});$("forgotPasswordLink").onclick=e=>{e.preventDefault();requestPasswordReset()};$("saveNewPassword").onclick=saveNewPassword;db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY")showPasswordReset()});$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};db.auth.getSession().then(({data})=>{if(data.session){if(location.hash.includes("type=recovery"))showPasswordReset();else boot(data.session.user)}});if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+$("loginBtn").onclick=login;
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("forgotPasswordLink").onclick=e=>{e.preventDefault();requestPasswordReset()};
+$("saveNewPassword").onclick=saveNewPassword;
+let recoveryMode=false;
+function isRecoveryCallback(){
+ const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+ const query=new URLSearchParams(location.search);
+ return hash.get("type")==="recovery" || query.has("code") || query.get("type")==="recovery";
+}
+function enterRecoveryMode(){
+ recoveryMode=true;
+ $("app").classList.add("hidden");
+ $("login").classList.remove("hidden");
+ showPasswordReset();
+}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY" || (isRecoveryCallback() && session)) enterRecoveryMode();
+});
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};
+db.auth.getSession().then(({data,error})=>{
+ if(error){setmsg($("loginMsg"),"Could not verify the password link. Please request a fresh link and open the newest email.","error");return}
+ if(isRecoveryCallback()){
+  if(data.session) enterRecoveryMode();
+  else setmsg($("loginMsg"),"The password link did not create a secure session. Please request a fresh link and open the newest email.","error");
+  return;
+ }
+ if(data.session)boot(data.session.user);
+});
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script></body></html>
