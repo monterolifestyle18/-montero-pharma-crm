@@ -17,29 +17,85 @@
 .primary:hover{background:#102b52}
 .card,.panel{border-color:#e6e0d4}
 .top{border-bottom-color:#e6e0d4}
-</style></head><body>
-<div id="login" class="login"><div class="panel"><div class="brand"><svg class="montero-mark" viewBox="0 0 86 72" aria-label="MONTERO diamond logo" role="img"><polygon points="29,0 43,22 29,44 15,22" fill="#101010"/><polygon points="57,0 71,22 57,44 43,22" fill="#101010"/><polygon points="15,27 29,49 15,71 1,49" fill="#d7192d"/><polygon points="43,27 57,49 43,71 29,49" fill="#d7192d"/><polygon points="71,27 85,49 71,71 57,49" fill="#d7192d"/></svg><span class="wordmark">MONTERO</span><span class="tagline">The Pocket Jewel</span></div><div class="sub">PHARMA CRM · The Pocket Jewel</div><h2>Sign in</h2><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Work email"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div><button class="primary" style="width:100%" id="loginBtn">Sign in securely</button><p id="loginMsg" class="muted"></p><p class="muted">Staff accounts are created by your administrator. Public sign-up is disabled.</p></div></div>
+.select-with-add{display:flex;gap:8px;align-items:stretch}.select-with-add select{flex:1;min-width:0}.select-with-add button{white-space:nowrap;flex:0 0 auto}@media(max-width:740px){.select-with-add{flex-wrap:wrap}.select-with-add button{width:100%}} </style></head><body>
+<div id="login" class="login"><div class="panel"><div class="brand"><svg class="montero-mark" viewBox="0 0 86 72" aria-label="MONTERO diamond logo" role="img"><polygon points="29,0 43,22 29,44 15,22" fill="#101010"/><polygon points="57,0 71,22 57,44 43,22" fill="#101010"/><polygon points="15,27 29,49 15,71 1,49" fill="#d7192d"/><polygon points="43,27 57,49 43,71 29,49" fill="#d7192d"/><polygon points="71,27 85,49 71,71 57,49" fill="#d7192d"/></svg><span class="wordmark">MONTERO</span><span class="tagline">The Pocket Jewel</span></div><div class="sub">PHARMA CRM · The Pocket Jewel</div><h2>Sign in</h2><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Work email"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div><button class="primary" style="width:100%" id="loginBtn">Sign in securely</button><p id="loginMsg" class="muted"></p><p class="muted"><a href="#" id="forgotPasswordLink">Forgot password / Set password?</a></p><div id="passwordResetPanel" class="card hidden" style="margin-top:14px"><h3 style="margin-top:0">Set a new password</h3><p class="muted">Enter a new password after opening the secure email link.</p><div class="field"><label>New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></div><div class="field"><label>Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter password"></div><button class="primary" id="saveNewPassword" type="button">Save new password</button><p id="passwordResetMsg" class="muted"></p></div><p class="muted">Staff accounts are created by your administrator. Public sign-up is disabled.</p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div><div class="brand"><span class="wordmark">MONTERO</span></div><small>PHARMA CRM</small></div><nav class="nav" id="nav"></nav><div class="muted">The Pocket Jewel</div></aside><main class="main"><header class="top"><strong id="pageTitle">Dashboard</strong><span id="userLabel"></span><button class="secondary" id="logoutBtn">Sign out</button></header><section class="wrap" id="view"></section></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const db=window.supabase.createClient("https://nmgtndssfopzekgthslm.supabase.co","sb_publishable_Xe8_yHFzoGvstyVDQO5laQ_BoM4_Z5q");
-const pages=[["dashboard","Dashboard"],["companies","Companies"],["contacts","Doctors / Contacts"],["products","Products"],["visits","Daily Visits"],["quotations","Quotations"],["approvals","Approvals"],["divisions","Divisions"],["employees","Employee Management"]];
+const db=window.supabase.createClient("https://nmgtndssfopzekgthslm.supabase.co","sb_publishable_Xe8_yHFzoGvstyVDQO5laQ_BoM4_Z5q",{auth:{flowType:"pkce",detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}});
+const pages=[["dashboard","Dashboard"],["companies","Companies"],["contacts","Doctors / Contacts"],["products","Products"],["visits","Daily Visits"],["reports","Reports"],["quotations","Quotations"],["approvals","Approvals"],["divisions","Divisions"],["employees","Employee Management"]];
 let profile=null,active="dashboard";const $=id=>document.getElementById(id);
 function setmsg(el,s,cls="muted"){el.textContent=s;el.className=cls}
 async function login(){setmsg($("loginMsg"),"Signing in…");const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){setmsg($("loginMsg"),error.message,"error");return}await boot(data.user)}
+function showPasswordReset(){ $("passwordResetPanel").classList.remove("hidden"); setmsg($("loginMsg"),"Secure password link opened. Choose a new password below.","ok"); }
+async function requestPasswordReset(){
+ const email=$("email").value.trim();
+ if(!email){setmsg($("loginMsg"),"Enter the employee email address first.","error");$("email").focus();return}
+ setmsg($("loginMsg"),"Sending secure password setup email…");
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+ if(error){setmsg($("loginMsg"),error.message,"error");return}
+ setmsg($("loginMsg"),"Password setup link sent. Open the newest email on the same device or browser.","ok");
+}
+async function saveNewPassword(){
+ const password=$("newPassword").value,confirm=$("confirmPassword").value;
+ if(password.length<8){setmsg($("passwordResetMsg"),"Use at least 8 characters.","error");return}
+ if(password!==confirm){setmsg($("passwordResetMsg"),"The passwords do not match.","error");return}
+ const btn=$("saveNewPassword");btn.disabled=true;setmsg($("passwordResetMsg"),"Saving password…");
+ const {data,error}=await db.auth.updateUser({password});
+ btn.disabled=false;
+ if(error){setmsg($("passwordResetMsg"),error.message,"error");return}
+ setmsg($("passwordResetMsg"),"Password saved. Opening your CRM…","ok");
+ if(data.user)await boot(data.user);
+}
 async function boot(user){const {data,error}=await db.from("profiles").select("id,full_name,role,is_active").eq("id",user.id).single();if(error||!data||data.is_active===false){await db.auth.signOut();setmsg($("loginMsg"),error?.message||"Account inactive","error");return}profile=data; $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("userLabel").textContent=(data.full_name||user.email)+" · "+data.role; nav(); go(data.role==="marketing"?"visits":"dashboard")}
-function nav(){$("nav").innerHTML=pages.filter(p=>(p[0]!=="approvals"&&p[0]!=="divisions"&&p[0]!=="employees")||profile.role==="admin").map(p=>'<button class="'+(p[0]===active?'active':'')+'" data-p="'+p[0]+'">'+p[1]+'</button>').join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p))}
-function go(p){active=p;nav();$("pageTitle").textContent=pages.find(x=>x[0]===p)?.[1]||p;({dashboard,companies,contacts,products,visits,quotations,approvals,divisions,employees}[p]||dashboard)()}
+function nav(){const visible=profile.role==="admin"?pages:pages.filter(p=>["contacts","products","visits","reports","quotations"].includes(p[0]));$("nav").innerHTML=visible.map(p=>'<button class="'+(p[0]===active?'active':'')+'" data-p="'+p[0]+'">'+(p[0]==="visits"&&profile.role==="marketing"?"New Visit":p[1])+'</button>').join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p))}
+function go(p){const allowed=profile.role==="admin"?pages.map(x=>x[0]):["contacts","products","visits","reports","quotations"];if(!allowed.includes(p))p=profile.role==="marketing"?"visits":"dashboard";active=p;nav();$("pageTitle").textContent=p==="visits"&&profile.role==="marketing"?"New Visit":(pages.find(x=>x[0]===p)?.[1]||p);({dashboard,companies,contacts,products,visits,reports,quotations,approvals,divisions,employees}[p]||dashboard)()}
 async function count(t){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});return error?"—":count}
 async function dashboard(){$("view").innerHTML='<div class="head"><div><h1>Welcome, '+(profile.full_name||"Team")+'</h1><div class="muted">MONTERO Pharma CRM overview</div></div></div><div class="stats"><div class="card">Companies<div class="num" id="n1">…</div></div><div class="card">Contacts<div class="num" id="n2">…</div></div><div class="card">Products<div class="num" id="n3">…</div></div><div class="card">Visits<div class="num" id="n4">…</div></div></div><div class="card" style="margin-top:15px"><b>Shared workspace</b><p class="muted">Manage pharma relationships, field visits, product information and quotation workflow. Admin approval is required before quotations are sent.</p><div id="dbmsg" class="muted">Checking database…</div></div>';for(const [id,t] of [["n1","companies"],["n2","contacts"],["n3","products"],["n4","visits"]])$(id).textContent=await count(t);$("dbmsg").textContent="Signed in. Database queries are protected by Supabase access policies."}
+async function addMasterOption(table,selectEl){
+if(!selectEl)return;
+const isCompany=table==="companies";
+const label=isCompany?"new pharma company":"new division";
+const entered=prompt("Enter "+label+" name:");
+if(entered===null)return;
+const name=entered.trim();
+if(!name){alert("Please enter a name.");return}
+const msg=$("saveMsg");
+const {data:existingRows,error:lookupError}=await db.from(table).select(isCompany?"id,name":"id,name,is_active");
+if(lookupError){if(msg)setmsg(msg,lookupError.message,"error");else alert(lookupError.message);return}
+const existing=(existingRows||[]).find(row=>String(row.name||"").trim().toLowerCase()===name.toLowerCase());
+if(existing){
+if(!isCompany&&existing.is_active===false){const note="This division already exists but is inactive. Please ask Admin to activate it.";if(msg)setmsg(msg,note,"error");else alert(note);return}
+if(!Array.from(selectEl.options).some(option=>option.value===existing.id))selectEl.add(new Option(existing.name,existing.id));
+selectEl.value=existing.id;
+selectEl.dispatchEvent(new Event("change",{bubbles:true}));
+if(msg)setmsg(msg,(isCompany?"Company":"Division")+" already exists; selected the existing record.","ok");
+return;
+}
+const {data:userData,error:userError}=await db.auth.getUser();
+if(userError||!userData?.user){const note=userError?.message||"Please sign in again.";if(msg)setmsg(msg,note,"error");else alert(note);return}
+const payload=isCompany?{name,company_type:"Pharma",created_by:userData.user.id}:{name,created_by:userData.user.id};
+const {data,error}=await db.from(table).insert(payload).select("id,name").single();
+if(error){if(msg)setmsg(msg,error.message,"error");else alert(error.message);return}
+selectEl.add(new Option(data.name,data.id));
+selectEl.value=data.id;
+selectEl.dispatchEvent(new Event("change",{bubbles:true}));
+if(msg)setmsg(msg,(isCompany?"Company":"Division")+" added successfully and selected.","ok");
+}
+
 function formPage(title,fields,table){
 const fieldMarkup=fields.map(f=>{
 const label='<label>'+f.label+'</label>';
 const common=' name="'+f.name+'" '+(f.required?'required':'')+(f.value!==undefined?' value="'+f.value+'"':'')+' placeholder="'+(f.placeholder||"")+'"';
 const control=f.area?'<textarea'+common+' rows="3"></textarea>':f.select?'<select'+common+'><option value="">Loading options…</option></select>':'<input'+common+' type="'+(f.type||"text")+'">';
-return '<div class="field">'+label+control+'</div>';
+const addButton=f.select==="companies"?'<button type="button" class="secondary" data-add-master="companies" data-field="'+f.name+'">+ Add New Company</button>':f.select==="divisions"?'<button type="button" class="secondary" data-add-master="divisions" data-field="'+f.name+'">+ Add New Division</button>':"";
+return '<div class="field">'+label+(addButton?'<div class="select-with-add">'+control+addButton+'</div>':control)+'</div>';
 }).join("");
-$("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
+const sampleField=table==="visits"?'<div class="field full"><label>Visit sample photos (optional)</label><input id="visitSampleFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Maximum 5 photos · JPG, PNG or WebP · 5 MB each</small></div>':"";
+const productImageField=table==="products"?'<div class="field full"><label>Product image (optional)</label><input id="productImageFile" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG or WebP · 5 MB maximum · stored privately</small></div>':"";
+$("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+sampleField+productImageField+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
 fields.filter(f=>f.select==="companies").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("companies").select("id,name").order("name");if(error){el.innerHTML='<option value="">Unable to load companies</option>';return}el.innerHTML='<option value="">Select company</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.name).replaceAll("<","&lt;")+'</option>').join("");});fields.filter(f=>f.select==="divisions").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){el.innerHTML='<option value="">Division master not ready</option>';return}el.innerHTML='<option value="">Select division</option>'+(data||[]).map(d=>'<option value="'+d.id+'">'+String(d.name).replaceAll("<","&lt;")+'</option>').join("");});
+$("f").querySelectorAll("[data-add-master]").forEach(button=>{button.addEventListener("click",async()=>{const select=$("f").querySelector('[name="'+button.dataset.field+'"]');await addMasterOption(button.dataset.addMaster,select);});});
 fields.filter(f=>f.select==="contacts").forEach(f=>{
 const el=$("f").querySelector('[name="'+f.name+'"]');
 const companyEl=$("f").querySelector('[name="company_id"]');
@@ -62,19 +118,79 @@ el.disabled=false;
 };
 if(companyEl){companyEl.addEventListener("change",()=>loadCompanyContacts(companyEl.value));if(companyEl.value)loadCompanyContacts(companyEl.value)}
 });
-$("f").onsubmit=async e=>{e.preventDefault();const row=Object.fromEntries(new FormData(e.target).entries());if(table==="_divisions"){const {error}=await db.from("divisions").insert({name:row.name.trim(),created_by:(await db.auth.getUser()).data.user.id});setmsg($("saveMsg"),error?error.message:"Division saved successfully",error?"error":"ok");if(!error){e.target.reset();load("divisions")}return}const user=(await db.auth.getUser()).data.user;if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;if(table==="visits")row.staff_id=user.id;for(const k of Object.keys(row))if(row[k]==="")row[k]=null;const {error}=await db.from(table).insert(row);setmsg($("saveMsg"),error?error.message:"Saved successfully",error?"error":"ok");if(!error){e.target.reset();load(table)}};
+$("f").onsubmit=async e=>{
+ e.preventDefault();
+ const row=Object.fromEntries(new FormData(e.target).entries());
+ if(table==="_divisions"){
+  const {error}=await db.from("divisions").insert({name:row.name.trim(),created_by:(await db.auth.getUser()).data.user.id});
+  setmsg($("saveMsg"),error?error.message:"Division saved successfully",error?"error":"ok");
+  if(!error){e.target.reset();load("divisions")}return;
+ }
+ const user=(await db.auth.getUser()).data.user;
+ if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;
+ if(table==="visits")row.staff_id=user.id;
+ const sampleFiles=table==="visits"?Array.from($("visitSampleFiles")?.files||[]):[];
+ const productImage=table==="products"?($("productImageFile")?.files?.[0]||null):null;
+ const allowedTypes=["image/jpeg","image/png","image/webp"];
+ if(sampleFiles.length>5){setmsg($("saveMsg"),"Select no more than 5 sample photos.","error");return}
+ if(sampleFiles.some(file=>!allowedTypes.includes(file.type)||file.size>5*1024*1024)){setmsg($("saveMsg"),"Only JPG, PNG or WebP photos up to 5 MB each are allowed.","error");return}
+ if(productImage&&(!allowedTypes.includes(productImage.type)||productImage.size>5*1024*1024)){setmsg($("saveMsg"),"Product image must be JPG, PNG or WebP up to 5 MB.","error");return}
+ for(const k of Object.keys(row))if(row[k]==="")row[k]=null;
+ const saveButton=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(saveButton)saveButton.disabled=true;
+ setmsg($("saveMsg"),"Saving record…");
+ const {data:saved,error}=await db.from(table).insert(row).select().single();
+ if(error){if(saveButton)saveButton.disabled=false;setmsg($("saveMsg"),error.message,"error");return}
+ let uploadErrors=[];
+ if(productImage&&table==="products"){
+  const rawExt=(productImage.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg");
+  const filePath=user.id+"/product-images/"+saved.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,productImage,{cacheControl:"3600",upsert:false,contentType:productImage.type});
+  if(uploadError)uploadErrors.push("Product image: "+uploadError.message);
+  else{
+   const {error:imageUpdateError}=await db.from("products").update({image_path:filePath,image_alt:row.name||saved.name}).eq("id",saved.id);
+   if(imageUpdateError){await db.storage.from("visit-samples").remove([filePath]);uploadErrors.push("Product image link: "+imageUpdateError.message)}
+  }
+ }
+ for(const file of sampleFiles){
+  const rawExt=(file.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg");
+  const filePath=user.id+"/"+saved.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+  if(uploadError){uploadErrors.push(file.name+": "+uploadError.message);continue}
+  const {error:metaError}=await db.from("visit_samples").insert({visit_id:saved.id,file_path:filePath,caption:file.name,uploaded_by:user.id});
+  if(metaError){await db.storage.from("visit-samples").remove([filePath]);uploadErrors.push(file.name+": "+metaError.message)}
+ }
+ if(saveButton)saveButton.disabled=false;
+ if(uploadErrors.length){
+  setmsg($("saveMsg"),(table==="visits"?"Visit saved. ":"Product saved. ")+"Some images were not attached: "+uploadErrors.join(" | "),"error");
+ }else{
+  setmsg($("saveMsg"),table==="visits"?(sampleFiles.length?"Visit and "+sampleFiles.length+" sample photo(s) saved successfully.":"Saved successfully"):(table==="products"?(productImage?"Product and image saved successfully.":"Product saved successfully."):"Saved successfully"),"ok");
+ }
+ e.currentTarget.reset();
+ if(table==="visits")visits();
+ else load(table);
+};
 load(table)
 }
 async function load(t){
 const el=$("records");
-const sourceTable=t==="_divisions"?"divisions":t;const {data,error}=await (sourceTable==="contacts"?db.from(sourceTable).select("*, divisions(name)"):db.from(sourceTable).select("*")).order("created_at",{ascending:false}).limit(30);
+const sourceTable=t==="_divisions"?"divisions":t;let request=sourceTable==="contacts"?db.from(sourceTable).select("*, divisions(name)"):db.from(sourceTable).select("*");if(t==="visits"&&profile.role==="marketing")request=request.eq("staff_id",profile.id);const {data,error}=await request.order("created_at",{ascending:false}).limit(30);
 if(error){el.innerHTML='<div class="empty error">Unable to load '+t+': '+error.message+'</div>';return}
 if(!data?.length){el.innerHTML='<div class="empty">No records yet.</div>';return}
-const cols=Object.keys(data[0]).filter(k=>!["id","created_by","updated_at","division_id","divisions"].includes(k)).slice(0,6);if(t==="contacts")cols.push("division_name");
-const canEdit=profile.role==="admin"||["companies","contacts","visits","quotations"].includes(t);
-const actions=canEdit?'<th>Action</th>':"";
-el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td><button class="secondary" data-edit-row="'+r.id+'">Edit</button></td>':"")+'</tr>').join("")+'</tbody></table>';
-if(!canEdit)return;
+const cols=t==="products"?["name","sku","description","unit","base_price","gst_rate","approval_status","is_active"]:Object.keys(data[0]).filter(k=>!["id","created_by","updated_at","division_id","divisions"].includes(k)).slice(0,6);if(t==="contacts")cols.push("division_name");
+const rowCanEdit=r=>profile.role==="admin"||
+ (t==="visits"?r.staff_id===profile.id:
+  (["companies","contacts","quotations"].includes(t)&&r.created_by===profile.id&&(t!=="quotations"||r.status==="draft")));
+const canEdit=data.some(rowCanEdit);
+const hasProductImages=t==="products"&&data.some(r=>!!r.image_path);
+const hasProductReview=t==="products"&&profile.role==="admin"&&data.some(r=>r.approval_status==="pending");
+const showActions=canEdit||hasProductImages||hasProductReview;
+const actions=showActions?'<th>Action</th>':"";
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(showActions?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&r.image_path?' <button class="secondary" data-view-product-image="'+r.id+'">View image</button>':"")+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+(t==="visits"&&rowCanEdit(r)?' <button class="secondary" data-view-samples="'+r.id+'">Photos</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
+el.querySelectorAll("[data-view-product-image]").forEach(b=>b.onclick=()=>viewProductImage(b.dataset.viewProductImage));
+el.querySelectorAll("[data-view-samples]").forEach(b=>b.onclick=()=>viewVisitSamples(b.dataset.viewSamples));
+if(!canEdit&&!hasProductImages&&!hasProductReview)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
 contacts:["full_name","designation","division_id","specialty","phone","email","notes"],
@@ -82,6 +198,9 @@ products:["name","sku","description","unit","base_price","gst_rate","is_active"]
 visits:["visit_at","purpose","discussion_notes","outcome","next_follow_up_at","customer_email","customer_phone","requirement_model","proposed_rate","quantity","required_delivery_date","visit_remarks","status"],
 quotations:["quotation_number","quotation_date","valid_until","status","notes","admin_remarks","customer_email","customer_phone","requirement_model","proposed_rate","approved_rate","quantity","gst_rate","required_delivery_date","sent_via"]
 };
+el.querySelectorAll("[data-approve-product]").forEach(b=>b.onclick=()=>approveProductSubmission(b.dataset.approveProduct,true));
+el.querySelectorAll("[data-view-samples]").forEach(b=>b.onclick=()=>viewVisitSamples(b.dataset.viewSamples));
+el.querySelectorAll("[data-reject-product]").forEach(b=>b.onclick=()=>{if(confirm("Reject this product submission?"))approveProductSubmission(b.dataset.rejectProduct,false)});
 el.querySelectorAll("[data-edit-row]").forEach(b=>b.onclick=async()=>{
 const row=data.find(x=>x.id===b.dataset.editRow);const keys=(editable[t]||[]).filter(k=>Object.prototype.hasOwnProperty.call(row,k));
 if(!keys.length){alert("No editable fields are configured for this record.");return}
@@ -104,6 +223,28 @@ const {error:updateError}=await db.from(sourceTable).update(patch).eq("id",row.i
 if(updateError)alert("Update failed: "+updateError.message);else{alert("Record updated successfully.");load(t)}
 });
 }
+async function viewProductImage(productId){
+ const {data:product,error}=await db.from("products").select("image_path,image_alt,name").eq("id",productId).single();
+ if(error){alert(error.message);return}
+ if(!product.image_path){alert("No image attached to this product.");return}
+ const {data:signed,error:signedError}=await db.storage.from("visit-samples").createSignedUrl(product.image_path,300);
+ if(signedError){alert("Could not open product image: "+signedError.message);return}
+ $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)closeProductImage()"><div class="modal" style="width:min(800px,96vw)"><div class="actions" style="justify-content:space-between"><h2>'+escapeHtml(product.name)+'</h2><button class="secondary" type="button" onclick="closeProductImage()">Close</button></div><img src="'+signed.signedUrl+'" alt="'+escapeHtml(product.image_alt||product.name)+'" style="width:100%;height:auto;border-radius:8px"></div></div>';
+}
+function closeProductImage(){$("modalroot").innerHTML=""}
+function closeVisitSamples(){$("modalroot").innerHTML=""}
+async function viewVisitSamples(visitId){
+ const {data,error}=await db.from("visit_samples").select("file_path,caption,created_at").eq("visit_id",visitId).order("created_at");
+ if(error){alert("Could not load visit photos: "+error.message);return}
+ if(!data?.length){alert("No sample photos attached to this visit.");return}
+ const entries=[];
+ for(const item of data){
+  const {data:signed,error:signedError}=await db.storage.from("visit-samples").createSignedUrl(item.file_path,300);
+  if(signedError){alert("Unable to open a sample photo: "+signedError.message);return}
+  entries.push({url:signed.signedUrl,caption:item.caption||"Visit sample"});
+ }
+ $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)this.innerHTML=\'\'"><div class="modal" style="width:min(900px,96vw)"><div class="actions" style="justify-content:space-between"><h2>Visit sample photos</h2><button class="secondary" type="button" onclick="closeVisitSamples()">Close</button></div><div class="grid cols">'+entries.map(x=>'<div class="card"><img src="'+x.url+'" alt="'+escapeHtml(x.caption)+'" style="width:100%;height:auto;border-radius:8px"><div class="muted">'+escapeHtml(x.caption)+'</div></div>').join("")+'</div></div></div>';
+}
 async function chooseDivision(current){const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){alert("Could not load divisions: "+error.message);return null}const opts=(data||[]).map((d,i)=>(i+1)+". "+d.name+" ["+d.id+"]").join("\\n");const picked=prompt("Enter division number, or leave blank to clear:\\n"+opts,current?(data||[]).findIndex(d=>d.id===current)+1:"");if(picked===null)return null;if(picked.trim()==="")return "";const item=(data||[])[Number(picked)-1];if(!item){alert("Invalid division number.");return null}return item.id}
 async function employees(){
 if(profile.role!=="admin"){$("view").innerHTML="<div class=notice>Only Admin can manage employees.</div>";return}
@@ -125,9 +266,423 @@ function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function divisions(){if(profile.role!=="admin"){$("view").innerHTML="<div class=notice>Only Admin can manage divisions.</div>";return}formPage("Division Master",[{name:"name",label:"Division name (e.g. Cardiology)",required:true}],"_divisions")}
 function companies(){formPage("Companies",[{name:"name",label:"Company name",required:true},{name:"company_type",label:"Company type (Pharma / Corporate / Distributor)"},{name:"address",label:"Address",area:true},{name:"city",label:"City"},{name:"state",label:"State"},{name:"pincode",label:"Pincode"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"website",label:"Website"},{name:"notes",label:"Notes",area:true}],"companies")}
 function contacts(){formPage("Doctors / Contacts",[{name:"company_id",label:"Select company",select:"companies",required:true},{name:"full_name",label:"Doctor / PMT / contact name",required:true},{name:"designation",label:"Designation"},{name:"division_id",label:"Division",select:"divisions"},{name:"specialty",label:"Speciality"},{name:"phone",label:"Phone"},{name:"email",label:"Email"},{name:"notes",label:"Notes",area:true}],"contacts")}
-function products(){formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku",label:"Product code"},{name:"description",label:"Description",area:true},{name:"unit",label:"Unit",value:"Piece",required:true},{name:"base_price",label:"Base price (₹)",type:"number",value:"0",required:true},{name:"gst_rate",label:"GST rate (%)",type:"number",value:"0",required:true}],"products")}
-function visits(){formPage("Daily Visits",[{name:"company_id",label:"Select company",select:"companies"},{name:"contact_id",label:"Select contact",select:"contacts"},{name:"visit_at",label:"Visit date and time",type:"datetime-local",required:true},{name:"purpose",label:"Visit type / purpose"},{name:"discussion_notes",label:"Discussion notes",area:true},{name:"outcome",label:"Visit outcome"},{name:"next_follow_up_at",label:"Next follow-up",type:"datetime-local"},{name:"customer_email",label:"Customer email"},{name:"customer_phone",label:"Customer phone"},{name:"requirement_model",label:"Required model"},{name:"proposed_rate",label:"Proposed rate (₹)",type:"number"},{name:"quantity",label:"Quantity",type:"number",value:"1"},{name:"required_delivery_date",label:"Required delivery date",type:"date"},{name:"visit_remarks",label:"Visit remarks",area:true}],"visits")}
-function quotations(){$("view").innerHTML='<div class="head"><h1>Quotations</h1></div><div class="notice">Quotation creation, product-wise GST calculation and PDF dispatch need final schema and approval-workflow verification before use. Do not send quotations from this initial build.</div><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';load("quotations")}
-function approvals(){$("view").innerHTML='<div class="head"><h1>Admin approvals</h1></div><div class="notice">Approval actions will be enabled after verifying the live quotation schema and database policies.</div><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';load("quotations")}
-$("loginBtn").onclick=login;$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};db.auth.getSession().then(({data})=>{if(data.session)boot(data.session.user)});if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+function products(){
+if(profile.role==="admin"){
+ formPage("Products",[{name:"name",label:"Product name",required:true},{name:"sku",label:"Product code"},{name:"description",label:"Description",area:true},{name:"unit",label:"Unit",value:"Piece",required:true},{name:"base_price",label:"Base price (₹)",type:"number",value:"0",required:true},{name:"gst_rate",label:"GST rate (%)",type:"number",value:"0",required:true}],"products");
+ return;
+}
+$("view").innerHTML='<div class="head"><div><h1>Products</h1><div class="muted">Submit new pen models for Admin approval</div></div></div><div class="notice">Your product submission will remain inactive until Admin approves its name, rate and GST. Existing active products remain available in quotation dropdowns.</div><div class="card"><form id="productRequestForm" class="formgrid"><div class="field"><label>Product / model name *</label><input id="requestProductName" required maxlength="160"></div><div class="field"><label>Product code / SKU</label><input id="requestProductSku" maxlength="80"></div><div class="field"><label>Unit *</label><input id="requestProductUnit" value="Piece" required maxlength="40"></div><div class="field"><label>Proposed base price (₹) *</label><input id="requestProductPrice" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>Proposed GST (%) *</label><input id="requestProductGst" type="number" min="0" max="100" step="0.01" value="18" required></div><div class="field full"><label>Description / model details</label><textarea id="requestProductDescription" rows="3" maxlength="1500"></textarea></div><div class="field full"><label>Product image (optional)</label><input id="requestProductImage" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG or WebP · 5 MB maximum · visible to staff after Admin approval</small></div><div class="field full"><button class="primary" type="submit">Submit product for Admin approval</button><span id="productRequestMsg" class="muted"></span></div></form></div><h2 style="margin-top:22px">Active products and your submissions</h2><div id="records" class="tablewrap"><div class="empty">Loading products…</div></div>';
+$("productRequestForm").onsubmit=submitProductRequest;
+load("products");
+}
+async function submitProductRequest(e){
+ e.preventDefault();const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("productRequestMsg");btn.disabled=true;setmsg(msg,"Submitting product for approval…");
+ const name=$("requestProductName").value.trim(),sku=$("requestProductSku").value.trim(),unit=$("requestProductUnit").value.trim(),price=Number($("requestProductPrice").value),gst=Number($("requestProductGst").value);
+ if(!name||!unit||!Number.isFinite(price)||price<0||!Number.isFinite(gst)||gst<0||gst>100){btn.disabled=false;setmsg(msg,"Please enter a valid product name, unit, price and GST.","error");return}
+ const image=$("requestProductImage").files?.[0]||null;
+ const allowedTypes=["image/jpeg","image/png","image/webp"];
+ if(image&&(!allowedTypes.includes(image.type)||image.size>5*1024*1024)){btn.disabled=false;setmsg(msg,"Product image must be JPG, PNG or WebP up to 5 MB.","error");return}
+ const {data:product,error}=await db.from("products").insert({name:name,sku:sku||null,description:$("requestProductDescription").value.trim()||null,unit:unit,base_price:price,gst_rate:gst,created_by:profile.id,is_active:false,approval_status:"pending"}).select("id,name").single();
+ if(error){btn.disabled=false;setmsg(msg,error.message,"error");return}
+ let imageMessage="";
+ if(image){
+  const rawExt=(image.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(image.type==="image/png"?"png":image.type==="image/webp"?"webp":"jpg");
+  const filePath=profile.id+"/product-requests/"+product.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,image,{cacheControl:"3600",upsert:false,contentType:image.type});
+  if(uploadError)imageMessage=" Image upload failed: "+uploadError.message;
+  else{
+   const {error:updateError}=await db.from("products").update({image_path:filePath,image_alt:name}).eq("id",product.id);
+   if(updateError){await db.storage.from("visit-samples").remove([filePath]);imageMessage=" Image could not be attached: "+updateError.message}
+  }
+ }
+ btn.disabled=false;
+ setmsg(msg,"Product submitted for Admin approval."+imageMessage,imageMessage?"error":"ok");
+ $("productRequestForm").reset();$("requestProductUnit").value="Piece";$("requestProductGst").value="18";load("products");
+}
+async function approveProductSubmission(id,approved){
+ if(profile.role!=="admin"){alert("Only Admin can approve or reject products.");return}
+ const update=approved?{approval_status:"approved",is_active:true}:{approval_status:"rejected",is_active:false};
+ const {error}=await db.from("products").update(update).eq("id",id);
+ if(error){alert("Product review failed: "+error.message);return}
+ toast(approved?"Product approved and activated.":"Product rejected.");load("products");
+}
+function localDateTimeValue(){const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());return now.toISOString().slice(0,16)}
+function visits(){formPage("Daily Visits",[{name:"company_id",label:"Select company",select:"companies"},{name:"contact_id",label:"Select contact",select:"contacts"},{name:"visit_at",label:"Visit date and time",type:"datetime-local",value:localDateTimeValue(),required:true},{name:"purpose",label:"Visit type / purpose"},{name:"discussion_notes",label:"Discussion notes",area:true},{name:"outcome",label:"Visit outcome"},{name:"next_follow_up_at",label:"Next follow-up",type:"datetime-local"},{name:"customer_email",label:"Customer email"},{name:"customer_phone",label:"Customer phone"},{name:"requirement_model",label:"Required model"},{name:"proposed_rate",label:"Proposed rate (₹)",type:"number"},{name:"quantity",label:"Quantity",type:"number",value:"1"},{name:"required_delivery_date",label:"Required delivery date",type:"date"},{name:"visit_remarks",label:"Visit remarks",area:true}],"visits")}
+let quotationProductCache=[];
+let quotationContactCache=[];
+let quotationPackingCache=[];
+let quotationLineCounter=0;
+function quotationMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function quotationStatusLabel(status){return String(status||"draft").replaceAll("_"," ")}
+let reportVisitRows=[];
+let reportCompanyRows=[];
+let reportContactRows=[];
+let reportQuotationRows=[];
+async function reports(){
+ $("view").innerHTML='<div class="head"><div><h1>Reports</h1><div class="muted">Cloud-backed visit activity and company-wise summary</div></div><div class="actions"><button class="secondary" id="exportVisitReport">Export visits CSV</button></div></div><div class="card"><div class="formgrid"><div class="field"><label>From date</label><input id="reportFrom" type="date"></div><div class="field"><label>To date</label><input id="reportTo" type="date"></div><div class="field"><label>Company</label><select id="reportCompany"><option value="">All companies</option></select></div><div class="field" style="align-self:end"><button class="primary" id="applyReportFilters" type="button">Apply filters</button></div></div></div><div id="reportResults" style="margin-top:15px"><div class="empty">Loading reports…</div></div>';
+ const [visitsResult,companiesResult,contactsResult,quotesResult]=await Promise.all([
+  db.from("visits").select("*").order("visit_at",{ascending:false}),
+  db.from("companies").select("id,name").order("name"),
+  db.from("contacts").select("id,company_id"),
+  db.from("quotations").select("id,company_id,status")
+ ]);
+ const problem=visitsResult.error||companiesResult.error||contactsResult.error||quotesResult.error;
+ if(problem){$("reportResults").innerHTML='<div class="notice">Report load failed: '+escapeHtml(problem.message)+'</div>';return}
+ reportVisitRows=visitsResult.data||[];
+ reportCompanyRows=companiesResult.data||[];
+ reportContactRows=contactsResult.data||[];
+ reportQuotationRows=quotesResult.data||[];
+ $("reportCompany").innerHTML='<option value="">All companies</option>'+reportCompanyRows.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("applyReportFilters").onclick=renderReportResults;
+ $("exportVisitReport").onclick=exportVisitReportCsv;
+ renderReportResults();
+}
+function renderReportResults(){
+ const from=$("reportFrom").value;const to=$("reportTo").value;const companyId=$("reportCompany").value;
+ const rows=reportVisitRows.filter(v=>{
+  const date=String(v.visit_at||"").slice(0,10);
+  return (!from||date>=from)&&(!to||date<=to)&&(!companyId||v.company_id===companyId);
+ });
+ const companyMap=new Map(reportCompanyRows.map(c=>[c.id,c.name]));
+ const grouped=new Map();
+ rows.forEach(v=>{const id=v.company_id||"none";if(!grouped.has(id))grouped.set(id,{name:companyMap.get(id)||"—",visits:0,contacts:0,quotes:0});grouped.get(id).visits++});
+ reportContactRows.forEach(x=>{const g=grouped.get(x.company_id);if(g)g.contacts++});
+ reportQuotationRows.forEach(x=>{const g=grouped.get(x.company_id);if(g)g.quotes++});
+ const groups=Array.from(grouped.values()).sort((a,b)=>b.visits-a.visits);
+ $("reportResults").innerHTML='<div class="stats"><div class="card"><div class="muted">Visits in selection</div><div class="num">'+rows.length+'</div></div><div class="card"><div class="muted">Companies visited</div><div class="num">'+groups.length+'</div></div><div class="card"><div class="muted">Contacts in database</div><div class="num">'+(companyId?reportContactRows.filter(x=>x.company_id===companyId).length:reportContactRows.length)+'</div></div><div class="card"><div class="muted">Quotations in access scope</div><div class="num">'+reportQuotationRows.filter(q=>!companyId||q.company_id===companyId).length+'</div></div></div><div class="card tablewrap" style="margin-top:14px"><h3>Company-wise summary</h3><table><thead><tr><th>Company</th><th>Visits</th><th>Contacts</th><th>Quotations</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+escapeHtml(g.name)+'</td><td>'+g.visits+'</td><td>'+g.contacts+'</td><td>'+g.quotes+'</td></tr>').join("")+(groups.length?"":'<tr><td colspan="4" class="empty">No visits match these filters.</td></tr>')+'</tbody></table></div><div class="card tablewrap" style="margin-top:14px"><h3>Visit detail</h3><table><thead><tr><th>Date / time</th><th>Company</th><th>Requirement</th><th>Purpose</th><th>Outcome</th><th>Next follow-up</th></tr></thead><tbody>'+rows.map(v=>'<tr><td>'+escapeHtml(v.visit_at||"")+'</td><td>'+escapeHtml(companyMap.get(v.company_id)||"—")+'</td><td>'+escapeHtml(v.requirement_model||"—")+'</td><td>'+escapeHtml(v.purpose||"—")+'</td><td>'+escapeHtml(v.outcome||"—")+'</td><td>'+escapeHtml(v.next_follow_up_at||"—")+'</td></tr>').join("")+(rows.length?"":'<tr><td colspan="6" class="empty">No visits in this period.</td></tr>')+'</tbody></table></div>';
+}
+function exportVisitReportCsv(){
+ const from=$("reportFrom").value,to=$("reportTo").value,companyId=$("reportCompany").value;
+ const companyMap=new Map(reportCompanyRows.map(c=>[c.id,c.name]));
+ const rows=reportVisitRows.filter(v=>{const date=String(v.visit_at||"").slice(0,10);return (!from||date>=from)&&(!to||date<=to)&&(!companyId||v.company_id===companyId)});
+ const headers=["Visit date/time","Company","Contact ID","Requirement / Model","Purpose","Discussion notes","Outcome","Next follow-up","Status"];
+ const csvCell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const csv=[headers,...rows.map(v=>[v.visit_at,companyMap.get(v.company_id)||"",v.contact_id,v.requirement_model,v.purpose,v.discussion_notes,v.outcome,v.next_follow_up_at,v.status])].map(row=>row.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="montero-visits-report.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function quotations(){
+ $("view").innerHTML='<div class="head"><div><h1>Quotations</h1><div class="muted">Product-wise rates and GST · Admin approval before dispatch</div></div><button class="primary" id="newQuotationBtn" type="button">+ Create quotation</button></div><div class="notice">Every quotation is saved as pending approval. Admin must approve the final unit rate and GST for each product line before it can be sent. Use Preview to print or save a PDF.</div><div id="quoteList" class="tablewrap"><div class="empty">Loading quotations…</div></div>';
+ $("newQuotationBtn").onclick=createQuotationForm;
+ loadQuotations();
+}
+async function loadQuotations(){
+ const el=$("quoteList");if(!el)return;
+ el.innerHTML='<div class="empty">Loading quotations…</div>';
+ const [quotesResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").order("created_at",{ascending:false}).limit(200),
+  db.from("companies").select("id,name"),
+  db.from("contacts").select("id,full_name,company_id")
+ ]);
+ if(quotesResult.error){el.innerHTML='<div class="empty error">Unable to load quotations: '+escapeHtml(quotesResult.error.message)+'</div>';return}
+ if(companiesResult.error||contactsResult.error){el.innerHTML='<div class="empty error">Unable to load customer details. '+escapeHtml((companiesResult.error||contactsResult.error).message)+'</div>';return}
+ const companies=new Map((companiesResult.data||[]).map(x=>[x.id,x.name]));
+ const contacts=new Map((contactsResult.data||[]).map(x=>[x.id,x.full_name]));
+ const quotes=quotesResult.data||[];
+ if(!quotes.length){el.innerHTML='<div class="empty">No quotations yet. Select “Create quotation” to prepare the first one.</div>';return}
+ const itemsResult=await db.from("quotation_items").select("quotation_id,id");
+ if(itemsResult.error){el.innerHTML='<div class="empty error">Unable to load quotation items: '+escapeHtml(itemsResult.error.message)+'</div>';return}
+ const counts=new Map();(itemsResult.data||[]).forEach(x=>counts.set(x.quotation_id,(counts.get(x.quotation_id)||0)+1));
+ const rows=quotes.map(q=>{
+  let action='<button class="secondary" type="button" onclick="previewQuotation(\''+q.id+'\')">Preview / PDF</button>';
+  if(profile.role==="admin"&&q.status==="pending_approval")action+='<button class="primary" type="button" onclick="reviewQuotation(\''+q.id+'\')">Review / approve</button>';
+  if(profile.role==="admin"&&q.status==="approved")action+='<button class="secondary" type="button" onclick="prepareQuotationEmail(\''+q.id+'\')">Prepare email</button><button class="primary" type="button" onclick="markQuotationSent(\''+q.id+'\')">Mark sent</button>';
+  if(q.status==="draft"&&q.created_by===profile.id)action+='<button class="primary" type="button" onclick="submitDraftQuotation(\''+q.id+'\')">Submit for approval</button>';
+  return '<tr><td><b>'+escapeHtml(q.quotation_number||"—")+'</b><br><span class="muted">'+escapeHtml(q.quotation_date||"")+'</span></td><td>'+escapeHtml(companies.get(q.company_id)||"—")+'<br><span class="muted">'+escapeHtml(contacts.get(q.contact_id)||"")+'</span></td><td>'+Number(counts.get(q.id)||0)+' line(s)<br><span class="muted">'+escapeHtml(q.requirement_model||"")+'</span></td><td>'+quotationMoney(q.grand_total)+'</td><td><span class="pill '+(q.status==="approved"||q.status==="sent"?"green":q.status==="rejected"?"red":"amber")+'">'+escapeHtml(quotationStatusLabel(q.status))+'</span></td><td><div class="actions">'+action+'</div></td></tr>';
+ }).join("");
+ el.innerHTML='<table><thead><tr><th>Quotation No. / Date</th><th>Customer</th><th>Products</th><th>Proposed total</th><th>Status</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+async function createQuotationForm(){
+ const [companiesResult,contactsResult,productsResult,packingsResult]=await Promise.all([
+  db.from("companies").select("id,name").order("name"),
+  db.from("contacts").select("id,full_name,company_id,email,phone").order("full_name"),
+  db.from("products").select("id,name,sku,description,base_price,gst_rate,is_active").eq("is_active",true).order("name"),
+  db.from("packings").select("id,name").eq("is_active",true).order("name")
+ ]);
+ const problem=companiesResult.error||contactsResult.error||productsResult.error||packingsResult.error;
+ if(problem){alert("Unable to load quotation masters: "+problem.message);return}
+ quotationProductCache=productsResult.data||[];
+ quotationContactCache=contactsResult.data||[];
+ quotationPackingCache=packingsResult.data||[];
+ if(!(companiesResult.data||[]).length){alert("Please add a Company before creating a quotation.");return}
+ if(!quotationProductCache.length){alert("Please ask Admin to add at least one active product before creating a quotation.");return}
+ quotationLineCounter=0;
+ $("view").innerHTML='<div class="head"><div><h1>New quotation</h1><div class="muted">Create a product-wise quote and submit it for Admin approval</div></div><button class="secondary" type="button" onclick="quotations()">Back to quotations</button></div><div class="card"><form id="quotationForm"><div class="formgrid"><div class="field"><label>Pharma company *</label><select id="qCompany" required><option value="">Select company</option>'+(companiesResult.data||[]).map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join("")+'</select></div><div class="field"><label>PMT / Contact</label><select id="qContact"><option value="">Select contact (optional)</option></select></div><div class="field"><label>Customer email</label><input id="qCustomerEmail" type="email" maxlength="254" placeholder="Customer email"></div><div class="field"><label>Customer phone</label><input id="qCustomerPhone" type="tel" maxlength="40" placeholder="Contact number"></div><div class="field"><label>Quotation date</label><input id="qDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></div><div class="field"><label>Valid until</label><input id="qValidUntil" type="date"></div><div class="field"><label>Required delivery date</label><input id="qDelivery" type="date"></div><div class="field"><label>Requirement / model summary</label><input id="qModel" maxlength="500" placeholder="Optional summary"></div></div><h3 style="margin:22px 0 10px">Products and proposed rates</h3><div id="quoteLines"></div><div class="actions" style="margin-top:10px"><button class="secondary" id="addQuoteLine" type="button">+ Add another product</button></div><div class="card" style="margin-top:16px;background:#f7f3e9"><div>Subtotal: <b id="qSubtotal">₹0.00</b></div><div>GST total: <b id="qTax">₹0.00</b></div><div style="font-size:18px;margin-top:8px">Grand total: <b id="qGrandTotal">₹0.00</b></div></div><div class="field" style="margin-top:16px"><label>Notes / remarks</label><textarea id="qNotes" rows="3" maxlength="2000" placeholder="Delivery, packing or customer remarks"></textarea></div><div class="actions" style="margin-top:16px"><button class="primary" id="saveQuotationBtn" type="submit">Save and submit for Admin approval</button><button class="secondary" type="button" onclick="quotations()">Cancel</button></div><p id="quotationFormMessage" class="muted"></p></form></div>';
+ $("qCompany").addEventListener("change",filterQuotationContacts);
+ $("qContact").addEventListener("change",fillQuotationContact);
+ $("addQuoteLine").onclick=addQuotationLine;
+ $("quotationForm").onsubmit=saveQuotation;
+ filterQuotationContacts();
+ addQuotationLine();
+}
+function filterQuotationContacts(){
+ const companyId=$("qCompany").value;const el=$("qContact");if(!el)return;
+ const matches=quotationContactCache.filter(c=>!companyId||c.company_id===companyId);
+ el.innerHTML='<option value="">Select contact (optional)</option>'+matches.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.full_name)+'</option>').join("");
+ fillQuotationContact();
+}
+function fillQuotationContact(){
+ const c=quotationContactCache.find(x=>x.id===$("qContact")?.value);
+ if(c){$("qCustomerEmail").value=c.email||$("qCustomerEmail").value;$("qCustomerPhone").value=c.phone||$("qCustomerPhone").value}
+}
+function quotationProductOptions(){
+ return '<option value="">Select product</option>'+quotationProductCache.map(p=>'<option value="'+p.id+'" data-price="'+Number(p.base_price||0)+'" data-gst="'+Number(p.gst_rate||0)+'">'+escapeHtml(p.name)+(p.sku?' · '+escapeHtml(p.sku):'')+'</option>').join("");
+}
+function quotationPackingOptions(){
+ return '<option value="">Select packing</option>'+quotationPackingCache.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join("");
+}
+async function quickAddQuotationPacking(button){
+ const row=button.closest(".quote-line");
+ const entered=prompt("Enter new packing name:");
+ if(!entered||!entered.trim())return;
+ const name=entered.trim().replace(/\s+/g," ");
+ const existing=quotationPackingCache.find(p=>p.name.toLowerCase()===name.toLowerCase());
+ if(existing){row.querySelector(".quote-packing").value=existing.id;return}
+ button.disabled=true;
+ const {data,error}=await db.from("packings").insert({name:name,created_by:profile.id}).select("id,name").single();
+ button.disabled=false;
+ if(error){alert("Packing could not be added: "+error.message);return}
+ quotationPackingCache.push(data);
+ quotationPackingCache.sort((a,b)=>a.name.localeCompare(b.name));
+ document.querySelectorAll(".quote-packing").forEach(select=>{
+  const current=select.value;
+  select.innerHTML=quotationPackingOptions();
+  select.value=current;
+ });
+ row.querySelector(".quote-packing").value=data.id;
+}
+function addQuotationLine(){
+ const wrap=$("quoteLines");if(!wrap)return;
+ const row=document.createElement("div");row.className="card quote-line";row.style.marginBottom="10px";row.innerHTML='<div class="formgrid"><div class="field"><label>Product *</label><select class="quote-product" required>'+quotationProductOptions()+'</select></div><div class="field"><label>Packing</label><div class="select-with-add"><select class="quote-packing">'+quotationPackingOptions()+'</select><button class="secondary quote-add-packing" type="button">+ Add</button></div></div><div class="field"><label>Quantity *</label><input class="quote-qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>Proposed unit rate (₹) *</label><input class="quote-rate" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>GST (%) *</label><input class="quote-gst" type="number" min="0" max="100" step="0.01" value="0" required></div></div><div class="actions" style="justify-content:space-between;margin-top:8px"><span class="muted quote-line-total">Line total: ₹0.00</span><button class="secondary quote-remove" type="button">Remove line</button></div>';
+ wrap.appendChild(row);
+ const product=row.querySelector(".quote-product");const rate=row.querySelector(".quote-rate");const gst=row.querySelector(".quote-gst");const qty=row.querySelector(".quote-qty");
+ product.addEventListener("change",()=>{const o=product.selectedOptions[0];rate.value=o?.dataset.price||0;gst.value=o?.dataset.gst||0;updateQuotationTotals()});
+ [rate,gst,qty].forEach(el=>el.addEventListener("input",updateQuotationTotals));
+ row.querySelector(".quote-remove").onclick=()=>{if(wrap.children.length<=1){alert("At least one product line is required.");return}row.remove();updateQuotationTotals()};
+ row.querySelector(".quote-add-packing").onclick=function(){quickAddQuotationPacking(this)};
+ const first=product.selectedOptions[0];if(first?.value){rate.value=first.dataset.price||0;gst.value=first.dataset.gst||0}
+ updateQuotationTotals();
+}
+function readQuotationLines(){
+ return Array.from(document.querySelectorAll(".quote-line")).map(row=>{
+  const productId=row.querySelector(".quote-product").value;
+  const product=quotationProductCache.find(p=>p.id===productId);
+  const quantity=Number(row.querySelector(".quote-qty").value);
+  const unitPrice=Number(row.querySelector(".quote-rate").value);
+  const gstRate=Number(row.querySelector(".quote-gst").value);
+  const packingId=row.querySelector(".quote-packing")?.value||null;const packing=quotationPackingCache.find(p=>p.id===packingId)||null;
+  return {product,productId,quantity,unitPrice,gstRate,packing};
+ });
+}
+function updateQuotationTotals(){
+ const rows=readQuotationLines();let subtotal=0,tax=0;
+ rows.forEach((x,i)=>{const base=x.quantity*x.unitPrice;const lineTax=base*x.gstRate/100;subtotal+=base;tax+=lineTax;const label=document.querySelectorAll(".quote-line-total")[i];if(label)label.textContent="Line total: "+quotationMoney(base+lineTax)});
+ if($("qSubtotal"))$("qSubtotal").textContent=quotationMoney(subtotal);
+ if($("qTax"))$("qTax").textContent=quotationMoney(tax);
+ if($("qGrandTotal"))$("qGrandTotal").textContent=quotationMoney(subtotal+tax);
+}
+async function saveQuotation(e){
+ e.preventDefault();
+ const btn=$("saveQuotationBtn");const msg=$("quotationFormMessage");btn.disabled=true;setmsg(msg,"Saving quotation and product lines…");
+ const companyId=$("qCompany").value;const contactId=$("qContact").value||null;
+ const rows=readQuotationLines();
+ if(!companyId||!rows.length||rows.some(x=>!x.product||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unitPrice)||x.unitPrice<0||!Number.isFinite(x.gstRate)||x.gstRate<0||x.gstRate>100)){
+  btn.disabled=false;setmsg(msg,"Please complete every product, quantity, rate and GST field correctly.","error");return;
+ }
+ const subtotal=rows.reduce((s,x)=>s+x.quantity*x.unitPrice,0);
+ const tax=rows.reduce((s,x)=>s+x.quantity*x.unitPrice*x.gstRate/100,0);
+ const totalQty=rows.reduce((s,x)=>s+x.quantity,0);
+ const weightedGst=subtotal>0?tax/subtotal*100:0;
+ const model=$("qModel").value.trim()||rows.map(x=>x.product.name).join(", ");
+ const datePart=new Date().toISOString().slice(0,10).replaceAll("-","");
+ const randomPart=Math.random().toString(36).slice(2,7).toUpperCase();
+ const user=profile;
+ const header={
+  quotation_number:"MQ-"+datePart+"-"+randomPart,
+  company_id:companyId,contact_id:contactId,created_by:user.id,
+  quotation_date:$("qDate").value,
+  valid_until:$("qValidUntil").value||null,
+  required_delivery_date:$("qDelivery").value||null,
+  customer_email:$("qCustomerEmail").value.trim()||null,
+  customer_phone:$("qCustomerPhone").value.trim()||null,
+  requirement_model:model,
+  notes:$("qNotes").value.trim()||null,
+  proposed_rate:totalQty>0?subtotal/totalQty:0,
+  quantity:totalQty,gst_rate:weightedGst,
+  subtotal:subtotal,tax_total:tax,grand_total:subtotal+tax,status:"draft"
+ };
+ const {data:quote,error:quoteError}=await db.from("quotations").insert(header).select("*").single();
+ if(quoteError){btn.disabled=false;setmsg(msg,quoteError.message,"error");return}
+ const itemRows=rows.map(x=>({
+  quotation_id:quote.id,product_id:x.productId,product_name:x.product.name,
+  description:x.product.description||x.product.sku||null,
+  packing_id:x.packing?.id||null,packing_name:x.packing?.name||null,
+  quantity:x.quantity,unit_price:x.unitPrice,gst_rate:x.gstRate,
+  line_subtotal:x.quantity*x.unitPrice,
+  line_tax:x.quantity*x.unitPrice*x.gstRate/100,
+  line_total:x.quantity*x.unitPrice*(1+x.gstRate/100)
+ }));
+ const {error:itemError}=await db.from("quotation_items").insert(itemRows);
+ if(itemError){
+  await db.from("quotations").delete().eq("id",quote.id);
+  btn.disabled=false;setmsg(msg,"Quotation was rolled back because a product line could not be saved: "+itemError.message,"error");return;
+ }
+ const {error:submitError}=await db.from("quotations").update({status:"pending_approval"}).eq("id",quote.id);
+ btn.disabled=false;
+ if(submitError){setmsg(msg,"Quotation and product lines are saved as Draft, but submission failed: "+submitError.message,"error");quotations();return}
+ setmsg(msg,"Quotation submitted for Admin approval.","ok");quotations();
+}
+async function submitDraftQuotation(id){
+ const {error}=await db.from("quotations").update({status:"pending_approval"}).eq("id",id);
+ if(error){alert(error.message);return}quotations();
+}
+async function reviewQuotation(id){
+ if(profile.role!=="admin"){alert("Only Admin can approve quotations.");return}
+ const [quoteResult,itemsResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").eq("id",id).single(),
+  db.from("quotation_items").select("*").eq("quotation_id",id).order("created_at"),
+  db.from("companies").select("id,name"),
+  db.from("contacts").select("id,full_name")
+ ]);
+ const problem=quoteResult.error||itemsResult.error||companiesResult.error||contactsResult.error;
+ if(problem){alert(problem.message);return}
+ const q=quoteResult.data;const company=(companiesResult.data||[]).find(x=>x.id===q.company_id);const contact=(contactsResult.data||[]).find(x=>x.id===q.contact_id);
+ if(q.status!=="pending_approval"){alert("This quotation is no longer pending approval.");approvals();return}
+ if(!(itemsResult.data||[]).length){alert("This quotation has no product lines and cannot be approved.");return}
+ $("view").innerHTML='<div class="head"><div><h1>Review quotation '+escapeHtml(q.quotation_number||"")+'</h1><div class="muted">'+escapeHtml(company?.name||"")+' · '+escapeHtml(contact?.full_name||"")+'</div></div><button class="secondary" type="button" onclick="approvals()">Back to approvals</button></div><div class="notice">Set the approved unit rate and GST for each product. The customer-facing PDF will use these Admin-approved rates.</div><form id="approvalForm"><div class="tablewrap"><table><thead><tr><th>Product</th><th>Qty</th><th>Proposed rate</th><th>Proposed GST</th><th>Approved rate</th><th>Approved GST</th></tr></thead><tbody>'+(itemsResult.data||[]).map((item,i)=>'<tr><td>'+escapeHtml(item.product_name)+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(item.unit_price)+'</td><td>'+Number(item.gst_rate)+'%</td><td><input type="number" id="approvalRate'+i+'" min="0" step="0.01" value="'+Number(item.unit_price)+'" required></td><td><input type="number" id="approvalGst'+i+'" min="0" max="100" step="0.01" value="'+Number(item.gst_rate)+'" required></td></tr>').join("")+'</tbody></table></div><div class="card" style="margin-top:14px"><div class="field"><label>Admin remarks</label><textarea id="approvalRemarks" rows="3"></textarea></div><div class="actions" style="margin-top:12px"><button class="primary" type="submit">Approve quotation</button><button class="secondary" type="button" onclick="rejectQuotationNow(\''+id+'\')">Reject quotation</button></div><p id="approvalMsg" class="muted"></p></div></form>';
+ $("approvalForm").onsubmit=e=>saveQuotationApproval(e,id,itemsResult.data);
+}
+async function saveQuotationApproval(e,id,items){
+ e.preventDefault();if(profile.role!=="admin"){alert("Only Admin can approve.");return}
+ const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("approvalMsg");btn.disabled=true;setmsg(msg,"Saving Admin-approved product rates…");
+ const approvedItems=[];
+ for(let i=0;i<items.length;i++){
+  const unitPrice=Number($("approvalRate"+i).value),gst=Number($("approvalGst"+i).value);
+  if(!Number.isFinite(unitPrice)||unitPrice<0||!Number.isFinite(gst)||gst<0||gst>100){
+   btn.disabled=false;setmsg(msg,"Enter valid approved rates and GST percentages.","error");return;
+  }
+  approvedItems.push({id:items[i].id,approved_unit_price:unitPrice,approved_gst_rate:gst});
+ }
+ const {data,error}=await db.rpc("approve_quotation",{
+  p_quote_id:id,
+  p_items:approvedItems,
+  p_remarks:$("approvalRemarks").value.trim()||null
+ });
+ btn.disabled=false;
+ if(error){setmsg(msg,"Approval was not saved. No partial line approval was committed: "+error.message,"error");return}
+ toast("Quotation approved atomically with product-wise rates and GST.");approvals();
+}
+async function rejectQuotationNow(id){
+ if(profile.role!=="admin"){alert("Only Admin can reject.");return}
+ const remarks=$("approvalRemarks")?.value.trim()||null;
+ const {error}=await db.from("quotations").update({status:"rejected",approved_by:profile.id,approved_at:new Date().toISOString(),admin_remarks:remarks}).eq("id",id);
+ if(error){alert(error.message);return}toast("Quotation rejected.");approvals();
+}
+async function approvals(){
+ if(profile.role!=="admin"){$("view").innerHTML='<div class="notice">Only Admin can review quotations.</div>';return}
+ $("view").innerHTML='<div class="head"><div><h1>Admin approvals</h1><div class="muted">Review proposed rate and GST for every product line</div></div></div><div id="approvalList" class="tablewrap"><div class="empty">Loading pending quotations…</div></div>';
+ const [quotesResult,companiesResult]=await Promise.all([
+  db.from("quotations").select("*").eq("status","pending_approval").order("created_at",{ascending:true}),
+  db.from("companies").select("id,name")
+ ]);
+ if(quotesResult.error||companiesResult.error){$("approvalList").innerHTML='<div class="empty error">'+escapeHtml((quotesResult.error||companiesResult.error).message)+'</div>';return}
+ const companyMap=new Map((companiesResult.data||[]).map(c=>[c.id,c.name]));
+ const rows=quotesResult.data||[];
+ if(!rows.length){$("approvalList").innerHTML='<div class="empty">No quotations are waiting for Admin approval.</div>';return}
+ $("approvalList").innerHTML='<table><thead><tr><th>Quotation</th><th>Company</th><th>Proposed total</th><th>Submitted</th><th>Action</th></tr></thead><tbody>'+rows.map(q=>'<tr><td><b>'+escapeHtml(q.quotation_number||"—")+'</b></td><td>'+escapeHtml(companyMap.get(q.company_id)||"—")+'</td><td>'+quotationMoney(q.grand_total)+'</td><td>'+escapeHtml(q.created_at||"")+'</td><td><button class="primary" type="button" onclick="reviewQuotation(\''+q.id+'\')">Review rates</button></td></tr>').join("")+'</tbody></table>';
+}
+async function previewQuotation(id){
+ const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to preview or save the quotation PDF.");return}
+ const [quoteResult,itemsResult,companiesResult,contactsResult]=await Promise.all([
+  db.from("quotations").select("*").eq("id",id).single(),
+  db.from("quotation_items").select("*").eq("quotation_id",id).order("created_at"),
+  db.from("companies").select("id,name,address,city,state,email,phone"),
+  db.from("contacts").select("id,full_name,email,phone")
+ ]);
+ const problem=quoteResult.error||itemsResult.error||companiesResult.error||contactsResult.error;
+ if(problem){w.close();alert(problem.message);return}
+ const q=quoteResult.data;const company=(companiesResult.data||[]).find(x=>x.id===q.company_id);const contact=(contactsResult.data||[]).find(x=>x.id===q.contact_id);
+ let subtotal=0,tax=0;
+ const lines=(itemsResult.data||[]).map((item,i)=>{
+  const approved=item.approved_unit_price!==null&&item.approved_unit_price!==undefined;
+  const rate=approved?Number(item.approved_unit_price):Number(item.unit_price);
+  const gst=approved&&item.approved_gst_rate!==null?Number(item.approved_gst_rate):Number(item.gst_rate);
+  const base=Number(item.quantity)*rate;const lineTax=base*gst/100;subtotal+=base;tax+=lineTax;
+  return '<tr><td>'+(i+1)+'</td><td>'+escapeHtml(item.product_name)+(item.description?'<br><small>'+escapeHtml(item.description)+'</small>':'')+(item.packing_name?'<br><small>Packing: '+escapeHtml(item.packing_name)+'</small>':'')+'</td><td>'+Number(item.quantity)+'</td><td>'+quotationMoney(rate)+'</td><td>'+gst.toFixed(2)+'%</td><td>'+quotationMoney(base)+'</td></tr>';
+ }).join("");
+ const approvedStatus=["approved","sent","order_received"].includes(q.status);
+ const statusMessage=approvedStatus?'ADMIN APPROVED':'DRAFT / PENDING APPROVAL — NOT FOR DISPATCH';
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(q.quotation_number||"MONTERO quotation")+'</title><style>body{font:14px Arial,sans-serif;color:#071b3a;padding:34px;max-width:1000px;margin:auto}h1{letter-spacing:2px;margin:0;color:#071b3a}.tag{color:#b51f2b;letter-spacing:1px}.top{display:flex;justify-content:space-between;border-bottom:3px solid #b51f2b;padding-bottom:16px}.muted{color:#667085;font-size:12px}.status{display:inline-block;padding:7px 10px;background:'+(approvedStatus?'#e6f4ea':'#fff2d8')+';border-radius:5px;font-size:11px;font-weight:bold;margin-top:10px}.details{display:flex;justify-content:space-between;margin:25px 0;gap:25px}.details div{line-height:1.7}table{width:100%;border-collapse:collapse;margin-top:24px}th{background:#071b3a;color:white;text-align:left}td,th{padding:11px;border:1px solid #ddd;font-size:12px}td small{color:#667085}.totals{width:320px;margin:20px 0 0 auto;line-height:2}.grand{font-weight:bold;font-size:18px;border-top:2px solid #b51f2b;padding-top:8px}.notes{margin-top:28px;padding:14px;background:#f7f3e9}.sign{margin-top:55px;text-align:right}.noprint{margin-bottom:18px}@media print{.noprint{display:none}body{padding:0}}</style></head><body><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div><div class="top"><div><h1>MONTERO</h1><div class="tag">The Pocket Jewel</div><div class="muted">Premium Pens · Corporate Gifting Solutions</div></div><div style="text-align:right"><h2>QUOTATION</h2><b>'+escapeHtml(q.quotation_number||"—")+'</b><br><span class="muted">Date: '+escapeHtml(q.quotation_date||"")+'</span><br><span class="muted">Valid until: '+escapeHtml(q.valid_until||"—")+'</span><br><span class="status">'+statusMessage+'</span></div></div><div class="details"><div><b>To,</b><br>'+escapeHtml(company?.name||"—")+'<br>Kind Attention: '+escapeHtml(contact?.full_name||"—")+'<br>'+escapeHtml(q.customer_email||contact?.email||"")+'<br>'+escapeHtml(q.customer_phone||contact?.phone||"")+'</div><div><b>Delivery:</b> '+escapeHtml(q.required_delivery_date||"As mutually agreed")+'<br><b>Quotation no.:</b> '+escapeHtml(q.quotation_number||"—")+'<br><b>Status:</b> '+escapeHtml(quotationStatusLabel(q.status))+'</div></div><table><thead><tr><th>Sr.</th><th>Model / Description</th><th>Qty</th><th>Rate (₹)</th><th>GST</th><th>Amount (₹)</th></tr></thead><tbody>'+lines+'</tbody></table><div class="totals">Subtotal: '+quotationMoney(subtotal)+'<br>GST total: '+quotationMoney(tax)+'<div class="grand">Grand Total: '+quotationMoney(subtotal+tax)+'</div></div><div class="notes"><b>Remarks / Terms</b><br>'+escapeHtml(q.notes||"As per mutually agreed terms.")+(q.admin_remarks?'<br><br><b>Admin remarks:</b> '+escapeHtml(q.admin_remarks):"")+'</div><div class="sign"><b>For MONTERO LIFESTYLE</b><br><br><br>Authorised Signatory</div></body></html>';
+ w.document.open();w.document.write(html);w.document.close();
+}
+async function prepareQuotationEmail(id){
+ const {data:q,error}=await db.from("quotations").select("*").eq("id",id).single();
+ if(error){alert(error.message);return}
+ if(q.status!=="approved"){alert("Admin approval is required before preparing the customer email.");return}
+ let email=q.customer_email||"";
+ if(!email&&q.contact_id){const {data}=await db.from("contacts").select("email").eq("id",q.contact_id).maybeSingle();email=data?.email||""}
+ if(!email){alert("Customer email is missing. Update the Contact record or quotation before sending.");return}
+ const subject=encodeURIComponent("MONTERO Quotation "+q.quotation_number);
+ const body=encodeURIComponent("Dear Customer,\n\nPlease find the approved MONTERO quotation "+q.quotation_number+" attached as a PDF.\nGrand Total: "+quotationMoney(q.grand_total)+"\n\nRegards,\nMONTERO LIFESTYLE\nThe Pocket Jewel");
+ window.location.href="mailto:"+encodeURIComponent(email)+"?subject="+subject+"&body="+body;
+}
+async function markQuotationSent(id){
+ if(profile.role!=="admin"){alert("Only Admin can mark a quotation as sent.");return}
+ if(!confirm("Have you sent the approved quotation to the customer and attached the PDF?"))return;
+ const {error}=await db.from("quotations").update({status:"sent",sent_at:new Date().toISOString(),sent_via:"Email (manually sent)"}).eq("id",id);
+ if(error){alert(error.message);return}toast("Quotation marked as sent.");quotations();
+}
+function function_placeholder_to_force_token(){}
+
+$("loginBtn").onclick=login;
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("forgotPasswordLink").onclick=e=>{e.preventDefault();requestPasswordReset()};
+$("saveNewPassword").onclick=saveNewPassword;
+let recoveryMode=false;
+function isRecoveryCallback(){
+ const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+ const query=new URLSearchParams(location.search);
+ return hash.get("type")==="recovery" || query.has("code") || query.get("type")==="recovery";
+}
+function enterRecoveryMode(){
+ recoveryMode=true;
+ $("app").classList.add("hidden");
+ $("login").classList.remove("hidden");
+ showPasswordReset();
+}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){enterRecoveryMode();return}
+ if(event==="SIGNED_IN" && recoveryMode && session)enterRecoveryMode();
+});
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};
+async function handleAuthCallback(){
+ const query=new URLSearchParams(location.search);
+ const code=query.get("code");
+ if(code){
+  setmsg($("loginMsg"),"Verifying secure password link…");
+  const {data,error}=await db.auth.exchangeCodeForSession(code);
+  if(error){
+   setmsg($("loginMsg"),"Password link verification failed: "+error.message+". Request a fresh link and open the newest email.","error");
+   return;
+  }
+  if(data.session){
+   history.replaceState({},document.title,location.pathname);
+   enterRecoveryMode();
+   return;
+  }
+  setmsg($("loginMsg"),"The password link did not create a secure session. Please request a fresh link.","error");
+  return;
+ }
+ const {data,error}=await db.auth.getSession();
+ if(error){setmsg($("loginMsg"),"Could not verify the password link: "+error.message,"error");return}
+ if(isRecoveryCallback()){
+  if(data.session)enterRecoveryMode();
+  else setmsg($("loginMsg"),"The password link did not create a secure session. Please request a fresh link and open the newest email.","error");
+  return;
+ }
+ if(data.session)boot(data.session.user);
+}
+handleAuthCallback();
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script></body></html>

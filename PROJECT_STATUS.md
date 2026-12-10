@@ -110,3 +110,119 @@ Last updated: 2026-12-06
 - Required Supabase setup before use: deploy function `employee-management`; configure Edge Function secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SITE_URL=https://montero-pharma-crm.pages.dev`. Never expose service-role key in browser/GitHub.
 - After deployment, test with Admin: list existing users, invite one test Marketing email, verify matching `profiles` row (`role=marketing`, `is_active=true`), accept invitation/set password, and confirm login opens Daily Visits. Test deactivate/reactivate. Do not use real employee accounts until these checks pass.
 - Known scope: password reset UI and employee visit-count reporting are not included in this initial implementation; add after core invite/login path is verified.
+
+
+## Company and Division quick-add controls (2026-12-09)
+- Branch: `feature/quick-add-company-division`; Draft PR #1 targets `main`.
+- Root authenticated CRM frontend adds **+ Add New Company** beside Company dropdowns in Doctors / Contacts and Daily Visits, and **+ Add New Division** beside the Division dropdown in Doctors / Contacts. New records are selected immediately after successful insert; duplicate names are checked before insert.
+- Company creation relies on the existing companies INSERT policy documented in the 2026-12-06 RLS audit (active users can create their own rows). Division staff INSERT policy was added in the live project during the 2026-12-09 session and is now also recorded in the migration with an ownership check (`created_by = auth.uid()`).
+- GitHub reports the PR commit's Netlify deploy-preview status as successful. This is a preview only; it is not Production. The established Production URL is Cloudflare Pages: https://montero-pharma-crm.pages.dev. Do not confuse the Netlify onboarding page with the CRM app or create a new Netlify site.
+- **Not merged / not production-deployed.** Admin and Marketing authenticated runtime tests, company/division insert tests, and mobile layout checks remain outstanding. Do not enter real customer data or issue quotations until these tests pass.
+
+
+## Marketing workspace guardrails (2026-12-09)
+- Commit `10c830e14287413da79222640a03a47c3eb72b8b` on `feature/quick-add-company-division` limits Marketing navigation to **New Visit**, **Doctors / Contacts**, and **Products**; Admin-only pages are also blocked by the page router if opened directly.
+- Marketing visit list explicitly filters by the signed-in profile's `staff_id`; the Supabase RLS policy remains the actual security boundary.
+- New Visit date/time now defaults to the user's current local date and time, while remaining editable.
+- This is still a branch/PR change, not a Production deployment. It has not yet been runtime-tested with a Marketing login. The employee-management Edge Function is still not deployed and needs the project owner's Supabase secret configuration; no secrets were requested or committed.
+
+
+## Release verification checkpoint — 2026-12-10
+This section supersedes earlier status notes above where they describe the Employee Management function as not deployed.
+
+### Verified live backend changes
+- Supabase project `Montero` (`nmgtndssfopzekgthslm`) is active and healthy.
+- Auth Site URL is set to `https://montero-pharma-crm.pages.dev`; the owner added the Production redirect URL.
+- Live migration `secure_division_staff_insert_policy` enforces active-user status and `created_by = auth.uid()` for Marketing Division inserts.
+- Live migration `crm_security_hardening` adds a database trigger preventing non-admin users from setting quotation approval/dispatch metadata; it also removes anonymous access to privileged helper routines and adds missing foreign-key indexes.
+- Live migration `move_rls_helpers_to_private_schema` moves SECURITY DEFINER RLS helpers from the exposed `public` schema to `private`; RLS policy references continue to use them.
+- Supabase Edge Function `employee-management` is Active at Version 6 with JWT verification enabled. Invitation redirects prefer a validated HTTPS origin belonging to this exact Cloudflare Pages project, then fall back to SITE_URL / Production.
+- SQL simulation tests passed inside rolled-back transactions: Marketing can create/update its own draft but cannot forge approval metadata; Admin can perform approval and sent-state transitions. No test rows were retained.
+- Supabase Security Advisor no longer reports anonymous-accessible SECURITY DEFINER functions or authenticated access to those functions in the exposed public schema. Remaining warnings include leaked-password protection being disabled and multiple permissive RLS policies flagged for performance.
+
+### Current frontend / deployment state
+- Latest feature branch: `feature/quick-add-company-division`; Draft PR #1 remains unmerged.
+- Cloudflare Pages Production remains on `main`; no production deployment was triggered by this checkpoint.
+- The last verified Preview deployment before the newest backend commits was a successful Cloudflare build with the Forgot Password / Set Password UI. A new branch build must be checked after the latest commit before relying on its URL.
+- The owner must add a Supabase Auth Redirect URL wildcard for Cloudflare Pages previews (recommended: `https://*.montero-pharma-crm.pages.dev/**`) before password reset/invitation links from preview hosts can be reliably tested. Keep Site URL on the exact Production URL.
+
+### Still not production-ready — do not issue quotations or enter live customer data yet
+- Admin and Marketing browser login tests and the real Nilesh password-recovery email round-trip are not yet complete.
+- Quotation and Admin Approval screens are still placeholders; PDF generation, product-wise quotation items/GST flow, approval UI and email dispatch are not implemented. Database safeguards are in place, but the quotation workflow is not complete.
+- Product image upload/storage and a Packing master/dropdown are not implemented. Product writes are currently Admin-only at the database layer, although Marketing can view Products.
+- Visit sample/file upload and full daily/company-wise reporting/export flows still need implementation and testing.
+- No "zero errors" or production certification claim should be made until role-based browser smoke tests and the remaining feature scope are completed.
+
+
+### Additional policy and UI checks — 2026-12-10
+- Live migration `consolidate_permissive_rls_policies` replaced overlapping Admin `FOR ALL` policies with explicit role policies while preserving the intended access matrix. Supabase Advisor now reports no multiple-permissive-policy warnings.
+- Rolled-back SQL test confirms Marketing can insert/read its own Division, but cannot update or delete it.
+- Supabase Advisor's only remaining Warning is Leaked Password Protection Disabled; it requires the Auth security setting to be enabled in the Supabase Dashboard.
+- The Marketing Products view is now read-only with a clear notice because the current products RLS policy intentionally allows writes only to Admin. This prevents a misleading form/save error until the Marketing product-request + image workflow is implemented.
+- Cloudflare preview smoke test for commit `4745f16` passed the login-page rendering and empty-email reset validation checks with no browser console/page errors. This was a UI smoke test only, not a real password-reset or signed-in workflow test.
+
+
+### UI permission polish — 2026-12-10
+- Marketing Edit actions are now shown only for records owned by the signed-in Marketing profile (visits match `staff_id`; companies/contacts match `created_by`; quotations match own draft records). This mirrors the live RLS ownership rules and avoids presenting unavailable edit actions.
+- PWA service-worker cache advanced to `montero-crm-v4` so devices refresh the newest branch UI.
+- Latest branch inline JavaScript and service-worker JavaScript passed syntax parsing. This is a syntax check, not a substitute for signed-in browser tests.
+
+
+### Multi-product quotations — implementation added 2026-12-10
+- The authenticated CRM quotation module now supports creating a quotation with multiple product lines, quantity, proposed unit rate and product-wise GST; it saves draft header + line items, then submits the quote to Admin approval.
+- Admin Approvals now lists pending quotations, lets Admin set approved rate and GST per item line, and rejects or approves the entire quotation.
+- Product-line approved rates are stored separately in `quotation_items.approved_unit_price` and `approved_gst_rate`; Marketing cannot set or alter them.
+- New `public.approve_quotation(...)` RPC is SECURITY INVOKER, Admin-only via the private RLS helper, validates every line, updates item rates and parent totals in one transaction, and rolls back the whole approval if any item fails.
+- Approved quotations can be previewed in a Montero-branded print layout and saved as PDF using the browser's Print dialog. An Admin can prepare a `mailto:` message and separately mark the quote sent after manually sending it and attaching the PDF. This does not send email automatically.
+- Rolled-back SQL tests passed for Admin approval of two item lines (different rates/GST) and for Marketing being blocked from setting approved line rates or calling the Admin approval RPC.
+- JavaScript syntax parsing passed after the UI changes. Real browser testing with signed-in Admin and Marketing accounts remains outstanding.
+
+### Remaining limitations
+- Supabase Auth preview redirect wildcard and leaked-password protection dashboard setting are still outstanding; Site URL and exact Production redirect are already set.
+- Real Nilesh password-recovery email round-trip and signed-in Admin/Marketing end-to-end tests are not yet complete.
+- Product image upload/storage, Packing master/dropdown, visit sample image uploads, full daily/company-wise report exports, and automatic email delivery are still not implemented. Email preparation uses the user's mail client; the PDF must be attached manually.
+- Do not mark the application production-certified until the outstanding setup and signed-in role tests pass. Do not enter live customer data or dispatch quotations until that validation is complete.
+
+
+## Release checkpoint — 2026-12-10 (latest implementation)
+This section supersedes older notes above wherever a feature was later implemented.
+
+### New implementation now in the feature branch
+- Multi-product quotation creation with per-line quantity, proposed price, and GST; draft header and quotation items save to Supabase before submission for Admin approval.
+- Admin Approvals screen lets Admin approve/reject a quote and set approved price/GST for every line. Approval is processed through the SECURITY INVOKER `approve_quotation` RPC, which locks the pending quote, checks every line and duplicate IDs, updates item prices and header totals in one database transaction.
+- Approved quotation preview uses Montero branding, product lines, packing, GST totals, terms and authorised signatory. Browser Print / Save PDF is available. Email is prepared through the user's mail client; the user must attach the PDF and send it. Admin can then mark the quotation Sent. No automatic email delivery is claimed.
+- Added Packing master with active dropdown and quick-add from each quotation line; Marketing can add new packing names, while only Admin can edit/delete the master.
+- Marketing can submit products with proposed base price/GST, description and one image; product remains inactive and pending until Admin approves. Admin can create and edit official products and approve/reject Marketing submissions.
+- Product images use the existing private `visit-samples` Storage bucket in separate object paths. Only the owner/Admin can view pending images; after product approval, active staff can view the product image. No public bucket was created.
+- New Visit supports up to five JPG/PNG/WebP sample photos (5 MB each) in private Storage, linked to the visit by `visit_samples` rows. Photos are opened with short-lived signed URLs.
+- Added cloud-backed Reports with date/company filters, company-wise visit/contacts/quotation summary and Visit CSV export. Marketing reads only its own visits/quotations according to RLS; Admin reads team-wide data.
+- Marketing Edit controls are limited to records the signed-in user owns. PWA service-worker cache is now `montero-crm-v5`.
+
+### Live database / security checks
+- Supabase project `Montero` remains ACTIVE_HEALTHY. Employee Management Edge Function Version 6 is Active with JWT verification enabled.
+- Security migrations cover quotation approval metadata, private RLS helpers, consolidated role policies, Packing, Marketing product submission, private product image policy and quotation line approval metadata.
+- `quotations.sent_via` column is now present for the Admin Mark Sent action.
+- Rolled-back SQL tests passed for Marketing Division ownership; Marketing quotation draft editing but not approval metadata; Admin product-wise quotation approval with two different rates/GST; correct totals (₹484.80 in the test case); Mark Sent with `sent_via`; duplicate item IDs rejected; Marketing product image pointer attach allowed only once on own pending product; Marketing cannot activate/approve products. All test data was rolled back.
+- JavaScript syntax parsing passes for the latest inline application script and service worker.
+- Supabase Advisor currently reports one remaining Warning: Leaked Password Protection Disabled. Other exposed SECURITY DEFINER, overlapping permissive policy and missing FK-index warnings are clear.
+
+### Latest repository / rollout
+- Feature branch head: `195c9b0d006d0757bcfbf1768c8f2cd90f219eef`. Branch is 45 commits ahead of `main`, 0 behind. Draft PR #1 is mergeable but unmerged.
+- Production remains on `main`; no Cloudflare Production deploy has been triggered by this work.
+- Latest Preview for the prior head was successful; Cloudflare must finish the auto-preview build for the current branch head before using its URL.
+
+### Still required before declaring production-ready
+- Add Supabase Auth Redirect URL pattern `https://*.montero-pharma-crm.pages.dev/**` (the exact Production URL is already allowed), and enable leaked-password protection in Supabase Auth settings. These are dashboard Auth settings not exposed by the connected Supabase database/function actions.
+- Test an actual Nilesh password recovery email round-trip and separately sign in as Admin and Marketing in the current Preview. These identity/browser tests have not yet been completed.
+- Confirm UI end-to-end for Company/Division add, PMT filtering, visit form/photo upload, report CSV, multi-product quote creation, Admin approval/rejection, preview/print and Mark Sent.
+- Email sending is manual via the user's mail app; PDF attachment is manual. No integrated mail provider is configured.
+- Product images are stored in the private existing `visit-samples` bucket, not a dedicated product-images bucket; object access is role/owner scoped.
+- No zero-error or production certification claim is warranted until the signed-in browser tests and remaining dashboard Auth settings are completed. Keep Production untouched until then.
+
+
+### Final UI wiring check — 2026-12-10
+- Visit sample photo buttons are wired to the private signed-URL gallery.
+- Product image view buttons are wired for Marketing owners/Admin; product images remain private.
+- Marketing boot path explicitly opens `visits` (labelled **New Visit**) after login.
+- Latest branch inline app script and service worker both pass JavaScript syntax parsing.
+- Latest code head after these wiring fixes: `925d62c5ed5a129e69dffcdc47ffccb099bd490d`. Cloudflare auto-preview for this exact head must be confirmed before using its deployment URL.
