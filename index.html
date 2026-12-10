@@ -130,15 +130,28 @@ $("f").onsubmit=async e=>{
  if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;
  if(table==="visits")row.staff_id=user.id;
  const sampleFiles=table==="visits"?Array.from($("visitSampleFiles")?.files||[]):[];
+ const productImage=table==="products"?($("productImageFile")?.files?.[0]||null):null;
  const allowedTypes=["image/jpeg","image/png","image/webp"];
  if(sampleFiles.length>5){setmsg($("saveMsg"),"Select no more than 5 sample photos.","error");return}
  if(sampleFiles.some(file=>!allowedTypes.includes(file.type)||file.size>5*1024*1024)){setmsg($("saveMsg"),"Only JPG, PNG or WebP photos up to 5 MB each are allowed.","error");return}
+ if(productImage&&(!allowedTypes.includes(productImage.type)||productImage.size>5*1024*1024)){setmsg($("saveMsg"),"Product image must be JPG, PNG or WebP up to 5 MB.","error");return}
  for(const k of Object.keys(row))if(row[k]==="")row[k]=null;
  const saveButton=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(saveButton)saveButton.disabled=true;
  setmsg($("saveMsg"),"Saving record…");
  const {data:saved,error}=await db.from(table).insert(row).select().single();
  if(error){if(saveButton)saveButton.disabled=false;setmsg($("saveMsg"),error.message,"error");return}
  let uploadErrors=[];
+ if(productImage&&table==="products"){
+  const rawExt=(productImage.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(productImage.type==="image/png"?"png":productImage.type==="image/webp"?"webp":"jpg");
+  const filePath=user.id+"/product-images/"+saved.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,productImage,{cacheControl:"3600",upsert:false,contentType:productImage.type});
+  if(uploadError)uploadErrors.push("Product image: "+uploadError.message);
+  else{
+   const {error:imageUpdateError}=await db.from("products").update({image_path:filePath,image_alt:row.name||saved.name}).eq("id",saved.id);
+   if(imageUpdateError){await db.storage.from("visit-samples").remove([filePath]);uploadErrors.push("Product image link: "+imageUpdateError.message)}
+  }
+ }
  for(const file of sampleFiles){
   const rawExt=(file.name.split(".").pop()||"jpg").toLowerCase();
   const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg");
@@ -150,9 +163,9 @@ $("f").onsubmit=async e=>{
  }
  if(saveButton)saveButton.disabled=false;
  if(uploadErrors.length){
-  setmsg($("saveMsg"),"Visit saved. Some photos were not attached: "+uploadErrors.join(" | "),"error");
+  setmsg($("saveMsg"),(table==="visits"?"Visit saved. ":"Product saved. ")+"Some images were not attached: "+uploadErrors.join(" | "),"error");
  }else{
-  setmsg($("saveMsg"),sampleFiles.length?"Visit and "+sampleFiles.length+" sample photo(s) saved successfully.":"Saved successfully","ok");
+  setmsg($("saveMsg"),table==="visits"?(sampleFiles.length?"Visit and "+sampleFiles.length+" sample photo(s) saved successfully.":"Saved successfully"):(table==="products"?(productImage?"Product and image saved successfully.":"Product saved successfully."):"Saved successfully"),"ok");
  }
  e.currentTarget.reset();
  if(table==="visits")visits();
