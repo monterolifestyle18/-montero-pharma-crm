@@ -204,6 +204,7 @@ const {error:updateError}=await db.from(sourceTable).update(patch).eq("id",row.i
 if(updateError)alert("Update failed: "+updateError.message);else{alert("Record updated successfully.");load(t)}
 });
 }
+function closeVisitSamples(){$("modalroot").innerHTML=""}
 async function viewVisitSamples(visitId){
  const {data,error}=await db.from("visit_samples").select("file_path,caption,created_at").eq("visit_id",visitId).order("created_at");
  if(error){alert("Could not load visit photos: "+error.message);return}
@@ -214,7 +215,7 @@ async function viewVisitSamples(visitId){
   if(signedError){alert("Unable to open a sample photo: "+signedError.message);return}
   entries.push({url:signed.signedUrl,caption:item.caption||"Visit sample"});
  }
- $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)this.innerHTML=\'\'"><div class="modal" style="width:min(900px,96vw)"><div class="actions" style="justify-content:space-between"><h2>Visit sample photos</h2><button class="secondary" type="button" onclick="\$(\'modalroot\').innerHTML=\'\'">Close</button></div><div class="grid cols">'+entries.map(x=>'<div class="card"><img src="'+x.url+'" alt="'+escapeHtml(x.caption)+'" style="width:100%;height:auto;border-radius:8px"><div class="muted">'+escapeHtml(x.caption)+'</div></div>').join("")+'</div></div></div>';
+ $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)this.innerHTML=\'\'"><div class="modal" style="width:min(900px,96vw)"><div class="actions" style="justify-content:space-between"><h2>Visit sample photos</h2><button class="secondary" type="button" onclick="closeVisitSamples()">Close</button></div><div class="grid cols">'+entries.map(x=>'<div class="card"><img src="'+x.url+'" alt="'+escapeHtml(x.caption)+'" style="width:100%;height:auto;border-radius:8px"><div class="muted">'+escapeHtml(x.caption)+'</div></div>').join("")+'</div></div></div>';
 }
 async function chooseDivision(current){const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){alert("Could not load divisions: "+error.message);return null}const opts=(data||[]).map((d,i)=>(i+1)+". "+d.name+" ["+d.id+"]").join("\\n");const picked=prompt("Enter division number, or leave blank to clear:\\n"+opts,current?(data||[]).findIndex(d=>d.id===current)+1:"");if(picked===null)return null;if(picked.trim()==="")return "";const item=(data||[])[Number(picked)-1];if(!item){alert("Invalid division number.");return null}return item.id}
 async function employees(){
