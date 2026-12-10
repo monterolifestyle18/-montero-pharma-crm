@@ -265,10 +265,26 @@ async function submitProductRequest(e){
  e.preventDefault();const btn=e.currentTarget.querySelector('button[type="submit"]');const msg=$("productRequestMsg");btn.disabled=true;setmsg(msg,"Submitting product for approval…");
  const name=$("requestProductName").value.trim(),sku=$("requestProductSku").value.trim(),unit=$("requestProductUnit").value.trim(),price=Number($("requestProductPrice").value),gst=Number($("requestProductGst").value);
  if(!name||!unit||!Number.isFinite(price)||price<0||!Number.isFinite(gst)||gst<0||gst>100){btn.disabled=false;setmsg(msg,"Please enter a valid product name, unit, price and GST.","error");return}
- const {error}=await db.from("products").insert({name:name,sku:sku||null,description:$("requestProductDescription").value.trim()||null,unit:unit,base_price:price,gst_rate:gst,created_by:profile.id,is_active:false,approval_status:"pending"});
+ const image=$("requestProductImage").files?.[0]||null;
+ const allowedTypes=["image/jpeg","image/png","image/webp"];
+ if(image&&(!allowedTypes.includes(image.type)||image.size>5*1024*1024)){btn.disabled=false;setmsg(msg,"Product image must be JPG, PNG or WebP up to 5 MB.","error");return}
+ const {data:product,error}=await db.from("products").insert({name:name,sku:sku||null,description:$("requestProductDescription").value.trim()||null,unit:unit,base_price:price,gst_rate:gst,created_by:profile.id,is_active:false,approval_status:"pending"}).select("id,name").single();
+ if(error){btn.disabled=false;setmsg(msg,error.message,"error");return}
+ let imageMessage="";
+ if(image){
+  const rawExt=(image.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(image.type==="image/png"?"png":image.type==="image/webp"?"webp":"jpg");
+  const filePath=profile.id+"/product-requests/"+product.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,image,{cacheControl:"3600",upsert:false,contentType:image.type});
+  if(uploadError)imageMessage=" Image upload failed: "+uploadError.message;
+  else{
+   const {error:updateError}=await db.from("products").update({image_path:filePath,image_alt:name}).eq("id",product.id);
+   if(updateError){await db.storage.from("visit-samples").remove([filePath]);imageMessage=" Image could not be attached: "+updateError.message}
+  }
+ }
  btn.disabled=false;
- if(error){setmsg(msg,error.message,"error");return}
- setmsg(msg,"Product submitted. It will appear in active dropdowns after Admin approval.","ok");$("productRequestForm").reset();$("requestProductUnit").value="Piece";$("requestProductGst").value="18";load("products");
+ setmsg(msg,"Product submitted for Admin approval."+imageMessage,imageMessage?"error":"ok");
+ $("productRequestForm").reset();$("requestProductUnit").value="Piece";$("requestProductGst").value="18";load("products");
 }
 async function approveProductSubmission(id,approved){
  if(profile.role!=="admin"){alert("Only Admin can approve or reject products.");return}
