@@ -91,7 +91,8 @@ const control=f.area?'<textarea'+common+' rows="3"></textarea>':f.select?'<selec
 const addButton=f.select==="companies"?'<button type="button" class="secondary" data-add-master="companies" data-field="'+f.name+'">+ Add New Company</button>':f.select==="divisions"?'<button type="button" class="secondary" data-add-master="divisions" data-field="'+f.name+'">+ Add New Division</button>':"";
 return '<div class="field">'+label+(addButton?'<div class="select-with-add">'+control+addButton+'</div>':control)+'</div>';
 }).join("");
-$("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
+const sampleField=table==="visits"?'<div class="field full"><label>Visit sample photos (optional)</label><input id="visitSampleFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Maximum 5 photos · JPG, PNG or WebP · 5 MB each</small></div>':"";
+$("view").innerHTML='<div class="head"><div><h1>'+title+'</h1><div class="muted">Shared MONTERO workspace</div></div></div><div class="card"><form id="f"><div class="formgrid">'+fieldMarkup+sampleField+'</div><button class="primary">Save record</button> <span id="saveMsg" class="muted"></span></form></div><h2 style="margin-top:24px">Recent records</h2><div id="records" class="tablewrap"><div class="empty">Loading…</div></div>';
 fields.filter(f=>f.select==="companies").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("companies").select("id,name").order("name");if(error){el.innerHTML='<option value="">Unable to load companies</option>';return}el.innerHTML='<option value="">Select company</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+String(c.name).replaceAll("<","&lt;")+'</option>').join("");});fields.filter(f=>f.select==="divisions").forEach(async f=>{const el=$("f").querySelector('[name="'+f.name+'"]');if(!el)return;const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){el.innerHTML='<option value="">Division master not ready</option>';return}el.innerHTML='<option value="">Select division</option>'+(data||[]).map(d=>'<option value="'+d.id+'">'+String(d.name).replaceAll("<","&lt;")+'</option>').join("");});
 $("f").querySelectorAll("[data-add-master]").forEach(button=>{button.addEventListener("click",async()=>{const select=$("f").querySelector('[name="'+button.dataset.field+'"]');await addMasterOption(button.dataset.addMaster,select);});});
 fields.filter(f=>f.select==="contacts").forEach(f=>{
@@ -116,7 +117,46 @@ el.disabled=false;
 };
 if(companyEl){companyEl.addEventListener("change",()=>loadCompanyContacts(companyEl.value));if(companyEl.value)loadCompanyContacts(companyEl.value)}
 });
-$("f").onsubmit=async e=>{e.preventDefault();const row=Object.fromEntries(new FormData(e.target).entries());if(table==="_divisions"){const {error}=await db.from("divisions").insert({name:row.name.trim(),created_by:(await db.auth.getUser()).data.user.id});setmsg($("saveMsg"),error?error.message:"Division saved successfully",error?"error":"ok");if(!error){e.target.reset();load("divisions")}return}const user=(await db.auth.getUser()).data.user;if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;if(table==="visits")row.staff_id=user.id;for(const k of Object.keys(row))if(row[k]==="")row[k]=null;const {error}=await db.from(table).insert(row);setmsg($("saveMsg"),error?error.message:"Saved successfully",error?"error":"ok");if(!error){e.target.reset();load(table)}};
+$("f").onsubmit=async e=>{
+ e.preventDefault();
+ const row=Object.fromEntries(new FormData(e.target).entries());
+ if(table==="_divisions"){
+  const {error}=await db.from("divisions").insert({name:row.name.trim(),created_by:(await db.auth.getUser()).data.user.id});
+  setmsg($("saveMsg"),error?error.message:"Division saved successfully",error?"error":"ok");
+  if(!error){e.target.reset();load("divisions")}return;
+ }
+ const user=(await db.auth.getUser()).data.user;
+ if(table==="companies"||table==="contacts"||table==="quotations")row.created_by=user.id;
+ if(table==="visits")row.staff_id=user.id;
+ const sampleFiles=table==="visits"?Array.from($("visitSampleFiles")?.files||[]):[];
+ const allowedTypes=["image/jpeg","image/png","image/webp"];
+ if(sampleFiles.length>5){setmsg($("saveMsg"),"Select no more than 5 sample photos.","error");return}
+ if(sampleFiles.some(file=>!allowedTypes.includes(file.type)||file.size>5*1024*1024)){setmsg($("saveMsg"),"Only JPG, PNG or WebP photos up to 5 MB each are allowed.","error");return}
+ for(const k of Object.keys(row))if(row[k]==="")row[k]=null;
+ const saveButton=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(saveButton)saveButton.disabled=true;
+ setmsg($("saveMsg"),"Saving record…");
+ const {data:saved,error}=await db.from(table).insert(row).select().single();
+ if(error){if(saveButton)saveButton.disabled=false;setmsg($("saveMsg"),error.message,"error");return}
+ let uploadErrors=[];
+ for(const file of sampleFiles){
+  const rawExt=(file.name.split(".").pop()||"jpg").toLowerCase();
+  const ext=/^(jpg|jpeg|png|webp)$/.test(rawExt)?rawExt:(file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg");
+  const filePath=user.id+"/"+saved.id+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await db.storage.from("visit-samples").upload(filePath,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+  if(uploadError){uploadErrors.push(file.name+": "+uploadError.message);continue}
+  const {error:metaError}=await db.from("visit_samples").insert({visit_id:saved.id,file_path:filePath,caption:file.name,uploaded_by:user.id});
+  if(metaError){await db.storage.from("visit-samples").remove([filePath]);uploadErrors.push(file.name+": "+metaError.message)}
+ }
+ if(saveButton)saveButton.disabled=false;
+ if(uploadErrors.length){
+  setmsg($("saveMsg"),"Visit saved. Some photos were not attached: "+uploadErrors.join(" | "),"error");
+ }else{
+  setmsg($("saveMsg"),sampleFiles.length?"Visit and "+sampleFiles.length+" sample photo(s) saved successfully.":"Saved successfully","ok");
+ }
+ e.currentTarget.reset();
+ if(table==="visits")visits();
+ else load(table);
+};
 load(table)
 }
 async function load(t){
@@ -130,7 +170,7 @@ const rowCanEdit=r=>profile.role==="admin"||
   (["companies","contacts","quotations"].includes(t)&&r.created_by===profile.id&&(t!=="quotations"||r.status==="draft")));
 const canEdit=data.some(rowCanEdit);
 const actions=canEdit?'<th>Action</th>':"";
-el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
+el.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replaceAll("_"," ")+'</th>').join("")+actions+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>'<td>'+String(c==="division_name"?(r.divisions?.name||"—"):(r[c]??"—")).replaceAll("<","&lt;")+'</td>').join("")+(canEdit?'<td>'+(rowCanEdit(r)?'<button class="secondary" data-edit-row="'+r.id+'">Edit</button>':'—')+(t==="products"&&profile.role==="admin"&&r.approval_status==="pending"?' <button class="primary" data-approve-product="'+r.id+'">Approve</button><button class="secondary" data-reject-product="'+r.id+'">Reject</button>':"")+(t==="visits"&&rowCanEdit(r)?' <button class="secondary" data-view-samples="'+r.id+'">Photos</button>':"")+'</td>':"")+'</tr>').join("")+'</tbody></table>';
 if(!canEdit)return;
 const editable={
 companies:["name","company_type","address","city","state","pincode","phone","email","website","notes"],
@@ -140,6 +180,7 @@ visits:["visit_at","purpose","discussion_notes","outcome","next_follow_up_at","c
 quotations:["quotation_number","quotation_date","valid_until","status","notes","admin_remarks","customer_email","customer_phone","requirement_model","proposed_rate","approved_rate","quantity","gst_rate","required_delivery_date","sent_via"]
 };
 el.querySelectorAll("[data-approve-product]").forEach(b=>b.onclick=()=>approveProductSubmission(b.dataset.approveProduct,true));
+el.querySelectorAll("[data-view-samples]").forEach(b=>b.onclick=()=>viewVisitSamples(b.dataset.viewSamples));
 el.querySelectorAll("[data-reject-product]").forEach(b=>b.onclick=()=>{if(confirm("Reject this product submission?"))approveProductSubmission(b.dataset.rejectProduct,false)});
 el.querySelectorAll("[data-edit-row]").forEach(b=>b.onclick=async()=>{
 const row=data.find(x=>x.id===b.dataset.editRow);const keys=(editable[t]||[]).filter(k=>Object.prototype.hasOwnProperty.call(row,k));
@@ -162,6 +203,18 @@ if(t==="visits"&&patch.quantity!==undefined&&patch.quantity!==null&&patch.quanti
 const {error:updateError}=await db.from(sourceTable).update(patch).eq("id",row.id);
 if(updateError)alert("Update failed: "+updateError.message);else{alert("Record updated successfully.");load(t)}
 });
+}
+async function viewVisitSamples(visitId){
+ const {data,error}=await db.from("visit_samples").select("file_path,caption,created_at").eq("visit_id",visitId).order("created_at");
+ if(error){alert("Could not load visit photos: "+error.message);return}
+ if(!data?.length){alert("No sample photos attached to this visit.");return}
+ const entries=[];
+ for(const item of data){
+  const {data:signed,error:signedError}=await db.storage.from("visit-samples").createSignedUrl(item.file_path,300);
+  if(signedError){alert("Unable to open a sample photo: "+signedError.message);return}
+  entries.push({url:signed.signedUrl,caption:item.caption||"Visit sample"});
+ }
+ $("modalroot").innerHTML='<div class="modalback" onclick="if(event.target===this)this.innerHTML=\'\'"><div class="modal" style="width:min(900px,96vw)"><div class="actions" style="justify-content:space-between"><h2>Visit sample photos</h2><button class="secondary" type="button" onclick="\$(\'modalroot\').innerHTML=\'\'">Close</button></div><div class="grid cols">'+entries.map(x=>'<div class="card"><img src="'+x.url+'" alt="'+escapeHtml(x.caption)+'" style="width:100%;height:auto;border-radius:8px"><div class="muted">'+escapeHtml(x.caption)+'</div></div>').join("")+'</div></div></div>';
 }
 async function chooseDivision(current){const {data,error}=await db.from("divisions").select("id,name").eq("is_active",true).order("name");if(error){alert("Could not load divisions: "+error.message);return null}const opts=(data||[]).map((d,i)=>(i+1)+". "+d.name+" ["+d.id+"]").join("\\n");const picked=prompt("Enter division number, or leave blank to clear:\\n"+opts,current?(data||[]).findIndex(d=>d.id===current)+1:"");if(picked===null)return null;if(picked.trim()==="")return "";const item=(data||[])[Number(picked)-1];if(!item){alert("Invalid division number.");return null}return item.id}
 async function employees(){
