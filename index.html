@@ -22,7 +22,7 @@
 <div id="app" class="shell hidden"><aside class="side"><div><div class="brand"><span class="wordmark">MONTERO</span></div><small>PHARMA CRM</small></div><nav class="nav" id="nav"></nav><div class="muted">The Pocket Jewel</div></aside><main class="main"><header class="top"><strong id="pageTitle">Dashboard</strong><span id="userLabel"></span><button class="secondary" id="logoutBtn">Sign out</button></header><section class="wrap" id="view"></section></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const db=window.supabase.createClient("https://nmgtndssfopzekgthslm.supabase.co","sb_publishable_Xe8_yHFzoGvstyVDQO5laQ_BoM4_Z5q");
-const pages=[["dashboard","Dashboard"],["companies","Companies"],["contacts","Doctors / Contacts"],["products","Products"],["visits","Daily Visits"],["quotations","Quotations"],["approvals","Approvals"],["divisions","Divisions"],["employees","Employee Management"]];
+const pages=[["dashboard","Dashboard"],["companies","Companies"],["contacts","Doctors / Contacts"],["products","Products"],["visits","Daily Visits"],["reports","Reports"],["quotations","Quotations"],["approvals","Approvals"],["divisions","Divisions"],["employees","Employee Management"]];
 let profile=null,active="dashboard";const $=id=>document.getElementById(id);
 function setmsg(el,s,cls="muted"){el.textContent=s;el.className=cls}
 async function login(){setmsg($("loginMsg"),"Signing in…");const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){setmsg($("loginMsg"),error.message,"error");return}await boot(data.user)}
@@ -48,8 +48,8 @@ async function saveNewPassword(){
  if(data.user)await boot(data.user);
 }
 async function boot(user){const {data,error}=await db.from("profiles").select("id,full_name,role,is_active").eq("id",user.id).single();if(error||!data||data.is_active===false){await db.auth.signOut();setmsg($("loginMsg"),error?.message||"Account inactive","error");return}profile=data; $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("userLabel").textContent=(data.full_name||user.email)+" · "+data.role; nav(); go(data.role==="marketing"?"visits":"dashboard")}
-function nav(){const visible=profile.role==="admin"?pages:pages.filter(p=>["contacts","products","visits"].includes(p[0]));$("nav").innerHTML=visible.map(p=>'<button class="'+(p[0]===active?'active':'')+'" data-p="'+p[0]+'">'+(p[0]==="visits"&&profile.role==="marketing"?"New Visit":p[1])+'</button>').join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p))}
-function go(p){const allowed=profile.role==="admin"?pages.map(x=>x[0]):["contacts","products","visits"];if(!allowed.includes(p))p=profile.role==="marketing"?"visits":"dashboard";active=p;nav();$("pageTitle").textContent=p==="visits"&&profile.role==="marketing"?"New Visit":(pages.find(x=>x[0]===p)?.[1]||p);({dashboard,companies,contacts,products,visits,quotations,approvals,divisions,employees}[p]||dashboard)()}
+function nav(){const visible=profile.role==="admin"?pages:pages.filter(p=>["contacts","products","visits","reports","quotations"].includes(p[0]));$("nav").innerHTML=visible.map(p=>'<button class="'+(p[0]===active?'active':'')+'" data-p="'+p[0]+'">'+(p[0]==="visits"&&profile.role==="marketing"?"New Visit":p[1])+'</button>').join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p))}
+function go(p){const allowed=profile.role==="admin"?pages.map(x=>x[0]):["contacts","products","visits"];if(!allowed.includes(p))p=profile.role==="marketing"?"visits":"dashboard";active=p;nav();$("pageTitle").textContent=p==="visits"&&profile.role==="marketing"?"New Visit":(pages.find(x=>x[0]===p)?.[1]||p);({dashboard,companies,contacts,products,visits,reports,quotations,approvals,divisions,employees}[p]||dashboard)()}
 async function count(t){const {count,error}=await db.from(t).select("*",{count:"exact",head:true});return error?"—":count}
 async function dashboard(){$("view").innerHTML='<div class="head"><div><h1>Welcome, '+(profile.full_name||"Team")+'</h1><div class="muted">MONTERO Pharma CRM overview</div></div></div><div class="stats"><div class="card">Companies<div class="num" id="n1">…</div></div><div class="card">Contacts<div class="num" id="n2">…</div></div><div class="card">Products<div class="num" id="n3">…</div></div><div class="card">Visits<div class="num" id="n4">…</div></div></div><div class="card" style="margin-top:15px"><b>Shared workspace</b><p class="muted">Manage pharma relationships, field visits, product information and quotation workflow. Admin approval is required before quotations are sent.</p><div id="dbmsg" class="muted">Checking database…</div></div>';for(const [id,t] of [["n1","companies"],["n2","contacts"],["n3","products"],["n4","visits"]])$(id).textContent=await count(t);$("dbmsg").textContent="Signed in. Database queries are protected by Supabase access policies."}
 async function addMasterOption(table,selectEl){
@@ -198,6 +198,53 @@ let quotationPackingCache=[];
 let quotationLineCounter=0;
 function quotationMoney(value){return "₹"+Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function quotationStatusLabel(status){return String(status||"draft").replaceAll("_"," ")}
+let reportVisitRows=[];
+let reportCompanyRows=[];
+let reportContactRows=[];
+let reportQuotationRows=[];
+async function reports(){
+ $("view").innerHTML='<div class="head"><div><h1>Reports</h1><div class="muted">Cloud-backed visit activity and company-wise summary</div></div><div class="actions"><button class="secondary" id="exportVisitReport">Export visits CSV</button></div></div><div class="card"><div class="formgrid"><div class="field"><label>From date</label><input id="reportFrom" type="date"></div><div class="field"><label>To date</label><input id="reportTo" type="date"></div><div class="field"><label>Company</label><select id="reportCompany"><option value="">All companies</option></select></div><div class="field" style="align-self:end"><button class="primary" id="applyReportFilters" type="button">Apply filters</button></div></div></div><div id="reportResults" style="margin-top:15px"><div class="empty">Loading reports…</div></div>';
+ const [visitsResult,companiesResult,contactsResult,quotesResult]=await Promise.all([
+  db.from("visits").select("*").order("visit_at",{ascending:false}),
+  db.from("companies").select("id,name").order("name"),
+  db.from("contacts").select("id,company_id"),
+  db.from("quotations").select("id,company_id,status")
+ ]);
+ const problem=visitsResult.error||companiesResult.error||contactsResult.error||quotesResult.error;
+ if(problem){$("reportResults").innerHTML='<div class="notice">Report load failed: '+escapeHtml(problem.message)+'</div>';return}
+ reportVisitRows=visitsResult.data||[];
+ reportCompanyRows=companiesResult.data||[];
+ reportContactRows=contactsResult.data||[];
+ reportQuotationRows=quotesResult.data||[];
+ $("reportCompany").innerHTML='<option value="">All companies</option>'+reportCompanyRows.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join("");
+ $("applyReportFilters").onclick=renderReportResults;
+ $("exportVisitReport").onclick=exportVisitReportCsv;
+ renderReportResults();
+}
+function renderReportResults(){
+ const from=$("reportFrom").value;const to=$("reportTo").value;const companyId=$("reportCompany").value;
+ const rows=reportVisitRows.filter(v=>{
+  const date=String(v.visit_at||"").slice(0,10);
+  return (!from||date>=from)&&(!to||date<=to)&&(!companyId||v.company_id===companyId);
+ });
+ const companyMap=new Map(reportCompanyRows.map(c=>[c.id,c.name]));
+ const grouped=new Map();
+ rows.forEach(v=>{const id=v.company_id||"none";if(!grouped.has(id))grouped.set(id,{name:companyMap.get(id)||"—",visits:0,contacts:0,quotes:0});grouped.get(id).visits++});
+ reportContactRows.forEach(x=>{const g=grouped.get(x.company_id);if(g)g.contacts++});
+ reportQuotationRows.forEach(x=>{const g=grouped.get(x.company_id);if(g)g.quotes++});
+ const groups=Array.from(grouped.values()).sort((a,b)=>b.visits-a.visits);
+ $("reportResults").innerHTML='<div class="stats"><div class="card"><div class="muted">Visits in selection</div><div class="num">'+rows.length+'</div></div><div class="card"><div class="muted">Companies visited</div><div class="num">'+groups.length+'</div></div><div class="card"><div class="muted">Contacts in database</div><div class="num">'+(companyId?reportContactRows.filter(x=>x.company_id===companyId).length:reportContactRows.length)+'</div></div><div class="card"><div class="muted">Quotations in access scope</div><div class="num">'+reportQuotationRows.filter(q=>!companyId||q.company_id===companyId).length+'</div></div></div><div class="card tablewrap" style="margin-top:14px"><h3>Company-wise summary</h3><table><thead><tr><th>Company</th><th>Visits</th><th>Contacts</th><th>Quotations</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+escapeHtml(g.name)+'</td><td>'+g.visits+'</td><td>'+g.contacts+'</td><td>'+g.quotes+'</td></tr>').join("")+(groups.length?"":'<tr><td colspan="4" class="empty">No visits match these filters.</td></tr>')+'</tbody></table></div><div class="card tablewrap" style="margin-top:14px"><h3>Visit detail</h3><table><thead><tr><th>Date / time</th><th>Company</th><th>Requirement</th><th>Purpose</th><th>Outcome</th><th>Next follow-up</th></tr></thead><tbody>'+rows.map(v=>'<tr><td>'+escapeHtml(v.visit_at||"")+'</td><td>'+escapeHtml(companyMap.get(v.company_id)||"—")+'</td><td>'+escapeHtml(v.requirement_model||"—")+'</td><td>'+escapeHtml(v.purpose||"—")+'</td><td>'+escapeHtml(v.outcome||"—")+'</td><td>'+escapeHtml(v.next_follow_up_at||"—")+'</td></tr>').join("")+(rows.length?"":'<tr><td colspan="6" class="empty">No visits in this period.</td></tr>')+'</tbody></table></div>';
+}
+function exportVisitReportCsv(){
+ const from=$("reportFrom").value,to=$("reportTo").value,companyId=$("reportCompany").value;
+ const companyMap=new Map(reportCompanyRows.map(c=>[c.id,c.name]));
+ const rows=reportVisitRows.filter(v=>{const date=String(v.visit_at||"").slice(0,10);return (!from||date>=from)&&(!to||date<=to)&&(!companyId||v.company_id===companyId)});
+ const headers=["Visit date/time","Company","Contact ID","Requirement / Model","Purpose","Discussion notes","Outcome","Next follow-up","Status"];
+ const csvCell=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const csv=[headers,...rows.map(v=>[v.visit_at,companyMap.get(v.company_id)||"",v.contact_id,v.requirement_model,v.purpose,v.discussion_notes,v.outcome,v.next_follow_up_at,v.status])].map(row=>row.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="montero-visits-report.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
 function quotations(){
  $("view").innerHTML='<div class="head"><div><h1>Quotations</h1><div class="muted">Product-wise rates and GST · Admin approval before dispatch</div></div><button class="primary" id="newQuotationBtn" type="button">+ Create quotation</button></div><div class="notice">Every quotation is saved as pending approval. Admin must approve the final unit rate and GST for each product line before it can be sent. Use Preview to print or save a PDF.</div><div id="quoteList" class="tablewrap"><div class="empty">Loading quotations…</div></div>';
  $("newQuotationBtn").onclick=createQuotationForm;
