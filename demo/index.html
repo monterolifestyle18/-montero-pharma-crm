@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071b3a">
+<title>MONTERO Pharma CRM — Public Read-only Demo</title>
+<style>
+:root{--navy:#071b3a;--navy2:#102b52;--red:#d7192d;--paper:#f7f3e9;--white:#fff;--line:#e5e0d6;--muted:#687386;--green:#24734c;--amber:#946200;--shadow:0 12px 34px rgba(7,27,58,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--navy);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+button{font:inherit}a{color:inherit}.topbar{background:linear-gradient(120deg,var(--navy),var(--navy2));color:white;padding:22px clamp(16px,4vw,42px) 16px}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:18px;max-width:1400px;margin:auto}.brand{display:flex;align-items:center;gap:14px}.mark{width:46px;height:46px;border:1px solid #ffffff55;border-radius:12px;display:grid;place-items:center;font-size:21px;font-weight:800;color:white}.wordmark{font-weight:800;letter-spacing:2px;font-size:21px}.tag{font-size:10px;letter-spacing:2px;color:#d9e2ef}.demo-label{border:1px solid #ffffff55;background:#ffffff12;padding:7px 11px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.6px;white-space:nowrap}
+.subhead{max-width:1400px;margin:17px auto 0;color:#d7e0ed;font-size:13px}.warning{background:#fff0d4;color:#6d4c0b;border-bottom:1px solid #efd49c;padding:10px clamp(16px,4vw,42px);font-size:12px;text-align:center}
+.layout{max-width:1400px;margin:22px auto;padding:0 clamp(12px,3vw,30px);display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px}
+.sidebar{background:var(--navy);border-radius:16px;padding:14px;box-shadow:var(--shadow);height:max-content;position:sticky;top:14px}
+.navtitle{color:#b8c6d8;font-size:10px;letter-spacing:1.5px;padding:8px 10px 12px;text-transform:uppercase}
+.nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#dce5f1;text-align:left;padding:10px 11px;border-radius:9px;cursor:pointer;font-weight:600;font-size:12px}
+.nav button:hover,.nav button.active{background:#1a3b69;color:white}.nav button.active{box-shadow:inset 3px 0 0 var(--red)}
+.content{min-width:0}.pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:2px 0 16px}.pagehead h1{margin:0;font-size:25px;letter-spacing:-.5px}.pagehead p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.pill{border-radius:99px;padding:6px 10px;font-size:10px;font-weight:800;letter-spacing:.4px;white-space:nowrap}.pill.green{background:#e3f3e9;color:var(--green)}.pill.blue{background:#e7eef8;color:#285483}.pill.amber{background:#fff0d4;color:var(--amber)}.pill.red{background:#fce6e8;color:#a62330}
+.grid{display:grid;gap:12px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}.card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:var(--shadow)}.statlabel{color:var(--muted);font-size:11px}.statnum{font-weight:800;font-size:28px;margin-top:5px}.statnote{color:var(--muted);font-size:10px;margin-top:3px}.section-title{margin:18px 0 10px;font-size:14px}.two{grid-template-columns:1.25fr .75fr}.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:white}table{width:100%;border-collapse:collapse;min-width:620px}th,td{padding:11px 13px;text-align:left;border-bottom:1px solid var(--line);font-size:11px;vertical-align:top}th{background:#f4f6fa;color:#637087;font-size:9px;letter-spacing:.7px;text-transform:uppercase;white-space:nowrap}tr:last-child td{border-bottom:0}.muted{color:var(--muted)}.small{font-size:10px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.field{display:grid;gap:5px}.field label{font-size:10px;font-weight:700;color:#637087}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fbfcfe;color:#25344d;font:inherit;font-size:12px}.field input:disabled,.field select:disabled,.field textarea:disabled{opacity:1;color:#32415a;background:#f8f9fb}.full{grid-column:1/-1}
+.notice{padding:12px 14px;border-radius:11px;background:#f1f5fa;border:1px solid #dbe5f1;color:#3e516d;font-size:11px;margin-bottom:12px}.notice.warn{background:#fff6e5;border-color:#f1dfb9;color:#765411}.btn{border:0;border-radius:8px;padding:9px 12px;font-weight:700;font-size:11px;background:var(--navy);color:white}.btn:disabled{opacity:.45;cursor:not-allowed}.chip{display:inline-block;padding:3px 7px;background:#edf2f8;border-radius:6px;color:#40546e;font-size:9px;font-weight:700;margin:2px}
+.kpis{display:flex;gap:8px;flex-wrap:wrap}.kpi{border:1px solid var(--line);padding:8px 10px;border-radius:9px;background:white;font-size:11px}.kpi b{font-size:14px}
+.footer{max-width:1400px;margin:0 auto;padding:18px clamp(16px,4vw,42px) 30px;color:var(--muted);font-size:10px;text-align:center}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:relative;top:auto;padding:10px}.nav{display:flex;overflow-x:auto}.nav button{white-space:nowrap}.navtitle{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.topbar{padding-top:16px}.toprow{align-items:flex-start}.demo-label{font-size:9px}.wordmark{font-size:18px}.subhead{font-size:11px}.layout{margin-top:12px;gap:11px}.pagehead h1{font-size:21px}.two,.three{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="toprow">
+    <div class="brand"><div class="mark">M</div><div><div class="wordmark">MONTERO</div><div class="tag">THE POCKET JEWEL · PHARMA CRM</div></div></div>
+    <div class="demo-label">PUBLIC READ-ONLY DEMO</div>
+  </div>
+  <div class="subhead">Pharma field visits · PMT relationships · Product masters · Quotations · Admin approvals</div>
+</header>
+<div class="warning"><strong>FICTIONAL SAMPLE DATA ONLY.</strong> This public demo is for product walkthroughs. It does not connect to Supabase, save records, send email, or expose company/staff/customer data.</div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="navtitle">Workspace</div>
+    <nav class="nav" id="nav" aria-label="Demo modules">
+      <button class="active" data-page="dashboard">Dashboard</button>
+      <button data-page="visits">New Visit</button>
+      <button data-page="companies">Companies</button>
+      <button data-page="contacts">PMT / Contacts</button>
+      <button data-page="products">Products</button>
+      <button data-page="packings">Packing Master</button>
+      <button data-page="reports">Reports</button>
+      <button data-page="quotations">Quotations</button>
+      <button data-page="approvals">Admin Approvals</button>
+      <button data-page="divisions">Divisions</button>
+      <button data-page="employees">Employees</button>
+    </nav>
+  </aside>
+  <main class="content" id="content" aria-live="polite"></main>
+</div>
+<footer class="footer">MONTERO Pharma CRM · Public demonstration only · Sample records are illustrative and are not operational data.</footer>
+<script>
+const sample = {
+  company: "Asterion Pharma Labs",
+  contacts: [
+    {name:"Dr. Mira Shah",role:"Product Manager",division:"Cardiology",phone:"+91 90000 10001",email:"mira.shah@example.test"},
+    {name:"Mr. Arjun Mehta",role:"Senior PMT",division:"Diabetes Care",phone:"+91 90000 10002",email:"arjun.mehta@example.test"}
+  ],
+  products: [
+    {name:"Montero Momentum Roller",sku:"MM-101",unit:"Piece",price:"₹285.00",gst:"18%",status:"Approved"},
+    {name:"Montero Maxx Ball Pen - Blue",sku:"MX-204",unit:"Piece",price:"₹32.00",gst:"18%",status:"Approved"},
+    {name:"Montero Milano Gift Set",sku:"MG-330",unit:"Set",price:"₹520.00",gst:"12%",status:"Pending sample"}
+  ],
+  visits: [
+    {date:"15 Dec 2026 · 10:30",company:"Asterion Pharma Labs",pmt:"Dr. Mira Shah",purpose:"Corporate gifting discussion",outcome:"Product samples requested",next:"18 Dec 2026"}
+  ],
+  packings:["Individual Gift Box","12-Piece Inner Box","50-Piece Master Carton"],
+  divisions:["Cardiology","Diabetes Care","Neurology"]
+};
+const content = document.getElementById("content");
+function table(headers, rows){
+  return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function head(title,subtitle,tag){return '<div class="pagehead"><div><h1>'+title+'</h1><p>'+subtitle+'</p></div><span class="pill blue">'+(tag||'SAMPLE VIEW')+'</span></div>';}
+function dashboard(){
+ return head("Welcome to MONTERO","Admin overview · Illustrative sample workspace","READ ONLY")+
+ '<div class="grid stats">'+
+ '<div class="card"><div class="statlabel">Companies</div><div class="statnum">4</div><div class="statnote">Sample master records</div></div>'+
+ '<div class="card"><div class="statlabel">PMT / Contacts</div><div class="statnum">12</div><div class="statnote">Across sample divisions</div></div>'+
+ '<div class="card"><div class="statlabel">Active Products</div><div class="statnum">8</div><div class="statnote">Illustrative catalogue</div></div>'+
+ '<div class="card"><div class="statlabel">Visits This Month</div><div class="statnum">26</div><div class="statnote">Fictional sample activity</div></div></div>'+
+ '<div class="grid two"><div class="card"><h3 class="section-title">Latest sample visits</h3>'+table(["Date / Time","Company","PMT","Outcome"],[['15 Dec · 10:30',sample.company,"Dr. Mira Shah","Samples requested"],['14 Dec · 15:00',"Northstar Therapeutics","Mr. Kabir Rao","Quotation requested"],['12 Dec · 11:15',"BluePeak BioCare","Ms. Tara Iyer","Follow-up planned"]])+'</div>'+
+ '<div class="card"><h3 class="section-title">Workflow at a glance</h3><p><span class="chip">Marketing</span> New Visit → Company / PMT → Products → Visit Notes → Quotation</p><p><span class="chip">Admin</span> Product Review → Rate / GST Approval → PDF Preview → Manual Dispatch</p><div class="notice">Marketing sees only its own visits and quotations. Admin can review the team-wide workspace.</div></div></div>';
+}
+function visits(){
+ const c=sample.contacts[0];
+ return head("New Visit","Marketing workflow · Visit date/time defaults to the employee's local time","MARKETING VIEW")+
+ '<div class="notice warn">This is a read-only visual example. Fields are disabled and Save is intentionally unavailable in the public demo.</div>'+
+ '<div class="card"><div class="formgrid">'+
+ field("Company","<option>"+sample.company+"</option>")+
+ field("PMT / Contact","<option>"+c.name+" · "+c.role+" · "+c.division+"</option>")+
+ field("Visit date & time",'<input disabled value="15/12/2026, 10:30">')+
+ field("Visit purpose",'<input disabled value="Corporate gifting discussion">')+
+ field("Product requirement",'<input disabled value="Momentum Roller · 250 pieces">')+
+ field("Proposed rate (₹)",'<input disabled value="285.00">')+
+ field("Quantity",'<input disabled value="250">')+
+ field("Next follow-up",'<input disabled value="18/12/2026">')+
+ '<div class="field full"><label>Discussion notes</label><textarea disabled rows="3">Discussed premium pens for an upcoming internal recognition event. Sample set requested for review.</textarea></div>'+
+ '<div class="field full"><label>Visit sample photos</label><input disabled value="2 sample images selected (illustrative only)"><small class="muted">Target: up to 5 JPG / PNG / WebP images, max 5 MB each, private storage.</small></div></div>'+
+ '<p style="margin-top:14px"><button class="btn" disabled>Save Visit — disabled in public demo</button></p></div>';
+}
+function field(label,control){return '<div class="field"><label>'+label+'</label>'+(control.startsWith("<option")?'<select disabled>'+control+'</select>':control)+'</div>';}
+function companies(){
+ return head("Companies","Shared company master used by New Visit, PMT contacts and quotations")+
+ '<div class="notice">Company records are shared across the team. Quick-add should validate duplicates and enforce record ownership.</div>'+
+ '<div class="card"><h3 class="section-title">Company details · sample record</h3><div class="formgrid">'+
+ field("Company name",'<input disabled value="'+sample.company+'">')+
+ field("Company type",'<input disabled value="Pharma">')+
+ field("City / State",'<input disabled value="Mumbai / Maharashtra">')+
+ field("Phone",'<input disabled value="+91 90000 10000">')+
+ field("Email",'<input disabled value="contact@example.test">')+
+ field("Website",'<input disabled value="www.example.test">')+
+ '<div class="field full"><label>Address</label><textarea disabled rows="2">Sample Business Park, Mumbai, Maharashtra</textarea></div></div></div>'+
+ '<h3 class="section-title">Recent sample companies</h3>'+table(["Company","Type","City","Status"],[[sample.company,"Pharma","Mumbai","<span class=\"pill green\">Active</span>"],["Northstar Therapeutics","Pharma","Pune","<span class=\"pill green\">Active</span>"],["BluePeak BioCare","Pharma","Ahmedabad","<span class=\"pill green\">Active</span>"]]);
+}
+function contacts(){
+ return head("PMT / Contacts","PMT choices are filtered by the selected company; division belongs to each contact")+
+ '<div class="notice">Selecting a Company must load only PMTs linked to that company. Contact fields include designation, division, phone and email.</div>'+
+ table(["Company","Contact","Designation","Division","Phone","Email"],sample.contacts.map(c=>[sample.company,c.name,c.role,c.division,c.phone,c.email]));
+}
+function products(){
+ return head("Products","Product catalogue, proposed data and Admin review status")+
+ '<div class="notice">Marketing-submitted products should remain inactive/pending until Admin approval. Approved products can be selected in quotations.</div>'+
+ table(["Product","SKU","Unit","Base price","GST","Status"],sample.products.map(p=>[p.name,p.sku,p.unit,p.price,p.gst,'<span class="pill '+(p.status==="Approved"?"green":"amber")+'">'+p.status+'</span>']))+
+ '<div class="card" style="margin-top:12px"><h3 class="section-title">Product image handling</h3><p class="muted">Product images are private. Pending submissions are visible to the owner/Admin; approved product images can be viewed by active staff through controlled access.</p></div>';
+}
+function packings(){
+ return head("Packing Master","Shared packing options used on each quotation product line")+
+ '<div class="notice">Packing is selected per product line. Marketing may quick-add a new packing name in the feature workflow; Admin controls master edits and deletes.</div>'+
+ table(["Packing name","Description","Status"],sample.packings.map((p,i)=>[p,["Single retail pack","Inner carton of 12 pieces","Outer carton of 50 pieces"][i],'<span class="pill green">Active</span>']));
+}
+function reports(){
+ return head("Reports","Date-wise and company-wise field activity with CSV export")+
+ '<div class="kpis"><div class="kpi">Visits in period <b>26</b></div><div class="kpi">Companies visited <b>4</b></div><div class="kpi">Follow-ups due <b>7</b></div><div class="kpi">Quotations <b>5</b></div></div>'+
+ '<div class="grid two" style="margin-top:12px"><div class="card"><h3 class="section-title">Filters · preview only</h3><div class="formgrid">'+field("From date",'<input disabled value="01/12/2026">')+field("To date",'<input disabled value="15/12/2026">')+field("Company","<option>All companies</option>")+'</div><p><button class="btn" disabled>Apply filters</button> <button class="btn" disabled>Export CSV</button></p></div><div class="card"><h3 class="section-title">Company-wise summary</h3>'+table(["Company","Visits","Contacts","Quotes"],[[sample.company,"8","3","2"],["Northstar Therapeutics","6","4","1"],["BluePeak BioCare","7","2","1"]])+'</div></div>';
+}
+function quotations(){
+ return head("Quotations","Multi-product quotation with product-wise quantity, proposed rate, GST and packing")+
+ '<div class="notice warn">Sample quotation only. Actual dispatch must wait for Admin approval of final rates and GST. Current documented mail process is manual.</div>'+
+ '<div class="card"><div class="grid two"><div><div class="muted small">QUOTATION NUMBER</div><h2 style="margin:4px 0">MQ-DEMO-2026-014</h2><div class="muted small">Customer: '+sample.company+'</div><div class="muted small">Attention: Dr. Mira Shah</div></div><div style="text-align:right"><span class="pill amber">Pending Admin Approval</span><p class="muted small">Date: 15 Dec 2026 · Validity: 30 days</p></div></div>'+
+ table(["Product","Packing","Qty","Proposed rate","GST","Line total"],[["Momentum Roller","Individual Gift Box","250","₹285.00","18%","₹83,925.00"],["Maxx Ball Pen - Blue","12-Piece Inner Box","500","₹32.00","18%","₹18,880.00"]])+
+ '<div style="max-width:320px;margin:12px 0 0 auto"><p>Subtotal <strong style="float:right">₹87,250.00</strong></p><p>GST <strong style="float:right">₹15,555.00</strong></p><h3>Grand total <strong style="float:right">₹1,02,805.00</strong></h3></div></div>';
+}
+function approvals(){
+ return head("Admin Approvals","Admin sets the final approved unit rate and GST for each quotation item")+
+ '<div class="notice">Approval should run atomically in a transaction. Marketing must not be able to alter the approved rate, GST, approver or dispatch status.</div>'+
+ table(["Quotation","Company","Lines","Proposed total","Status"],[["MQ-DEMO-2026-014",sample.company,"2","₹1,02,805.00",'<span class="pill amber">Awaiting review</span>'],["MQ-DEMO-2026-013","Northstar Therapeutics","1","₹54,280.00",'<span class="pill green">Approved</span>']])+
+ '<div class="card" style="margin-top:12px"><h3 class="section-title">Approval checklist</h3><p>Review every product line · set final rate · confirm GST · inspect totals · approve or reject · preview PDF.</p><button class="btn" disabled>Review / Approve — disabled in public demo</button></div>';
+}
+function divisions(){
+ return head("Divisions","Division master is linked to PMT/contact records")+
+ table(["Division","Contacts in sample","Status"],[["Cardiology","3",'<span class="pill green">Active</span>'],["Diabetes Care","4",'<span class="pill green">Active</span>'],["Neurology","2",'<span class="pill green">Active</span>']]);
+}
+function employees(){
+ return head("Employees","Admin-managed Marketing team accounts; invitation-based access")+
+ '<div class="notice">No real names, emails or staff identifiers are included in this public sample.</div>'+
+ table(["Employee","Role","Status","Scope"],[["Marketing Rep 01","Marketing",'<span class="pill green">Active</span>',"Own visits and quotations"],["Marketing Rep 02","Marketing",'<span class="pill green">Active</span>',"Own visits and quotations"],["CRM Administrator","Admin",'<span class="pill green">Active</span>',"Team-wide management"]]);
+}
+const pages={dashboard,visits,companies,contacts,products,packings,reports,quotations,approvals,divisions,employees};
+document.getElementById("nav").addEventListener("click",function(e){
+ const button=e.target.closest("button[data-page]"); if(!button)return;
+ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b===button));
+ const render=pages[button.dataset.page]||dashboard; content.innerHTML=render();
+ if(window.matchMedia("(max-width:900px)").matches) window.scrollTo({top:0,behavior:"smooth"});
+});
+content.innerHTML=dashboard();
+</script>
+</body>
+</html>
