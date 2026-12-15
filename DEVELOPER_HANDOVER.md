@@ -15,7 +15,7 @@
 - **PR #2:** https://github.com/monterolifestyle18/-montero-pharma-crm/pull/2 — GitHub reports closed/merged; contains password-recovery work. Confirm deployment and real recovery flow.
 - **Production app:** https://montero-pharma-crm.pages.dev/ (authenticated)
 - **Previously tested feature Preview:** https://9d3caa01.montero-pharma-crm.pages.dev/ (authenticated; verify that the deployment is still current)
-- **No-login sample demo:** open the public Demo link on the branch preview once the isolated demo deployment finishes. This demo uses fictional sample data and is not connected to production.
+- **No-login public demo:** https://public-developer-handover.montero-pharma-crm.pages.dev/demo/ — fictional sample data, read-only, no Supabase connection. All 11 demo navigation views were browser-checked; no errors or writes were observed.
 
 Repository is public, so the developer can read code and public documents without signing into the owner's GitHub account. Production CRM access still requires a separately provisioned account.
 
