@@ -186,6 +186,6 @@ These are aggregate counts only. Do not expose or copy actual customer/contact r
 - **Repository:** https://github.com/monterolifestyle18/-montero-pharma-crm
 - **Existing authenticated app:** https://montero-pharma-crm.pages.dev/
 - **Known authenticated feature preview:** https://9d3caa01.montero-pharma-crm.pages.dev/
-- **No-login demo:** use the separate fictional-data demo link supplied with this handover after confirming the Cloudflare branch preview has finished deploying.
+- **No-login public demo:** https://public-developer-handover.montero-pharma-crm.pages.dev/demo/ — fictional data, read-only, no Supabase connection.
 
 **Never use the authenticated app URL as the public no-login demo. Never give the developer the owner's Admin login.**
