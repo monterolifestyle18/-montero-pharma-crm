@@ -1,7 +1,21 @@
-# MONTERO Pharma CRM
+# MONTERO Pharma CRM — Developer Handover
 
-Initial Supabase-connected PWA build.
+This branch contains a **public, sanitized developer handover** and an **isolated no-login read-only demo**. The demo uses fictional sample data only and does not connect to Supabase or production records.
 
-Includes email/password login, profile role/active check, dashboard counts, and basic company/contact/product/visit entry and listing views. Responsive layout, PWA manifest and service worker included.
+## Open the handover
 
-Important: this is an initial integration build, not production-certified. It assumes tables and columns named in the frontend. Confirm the live schema and Row Level Security before staff rollout. Quotation PDF generation, product-wise GST calculation, approval actions, sample-photo uploads, reports/exports and end-to-end testing are still outstanding. Never put a Supabase secret/service-role key in this repository. The publishable key is intended for browser use only when correct RLS policies are enabled.
+- [Developer Handover & Product Requirements](./DEVELOPER_HANDOVER.md)
+
+## Open the sample demo
+
+After Cloudflare Pages finishes deploying this branch, open:
+
+- https://public-developer-handover.montero-pharma-crm.pages.dev/demo/
+
+If that preview alias is not yet active, open the branch's latest Cloudflare Pages deployment and append `/demo/` to its deployment URL.
+
+## Important security notes
+
+- Do not share owner/staff passwords, OTPs, recovery links, Supabase service-role keys or private API keys.
+- The no-login demo is fictional and read-only. It is a product walkthrough, not an operational CRM and not a substitute for authenticated acceptance tests.
+- The authenticated app and production database must not be exposed through public demo routes.
